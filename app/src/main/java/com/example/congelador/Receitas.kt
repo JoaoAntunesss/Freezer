@@ -89,7 +89,7 @@ private suspend fun pedirReceitas(viewModel: ArcaViewModel, artigos: List<ItemAr
             nome = nome,
             minutos = Regex("\\d+").find(partes[1])?.value?.toIntOrNull() ?: 0,
             usa = usados,
-            outros = lista(partes[3]),
+            outros = lista(partes[3]).filter { o -> usados.none { it.nome.equals(o, true) } },
             passos = lista(partes.drop(4).joinToString(";")),
             descongelar = usados.any { item -> arcas.find { it.id == item.arcaId }?.tipo == "Arca" }
         )
@@ -186,7 +186,7 @@ fun SugestaoReceitas(
                 ) {
                     Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(receita.nome, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text(receita.nome, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
                             if (receita.minutos > 0) Text("${receita.minutos} min", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                         }
                         if (receita.usa.isNotEmpty()) {
