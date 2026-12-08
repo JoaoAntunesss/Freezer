@@ -57,51 +57,46 @@ private suspend fun pedirReceitas(viewModel: ArcaViewModel, artigos: List<ItemAr
     }.joinToString("\n")
 
     val pedido = buildString {
-        append("Tenho isto em casa (número. artigo):\n").append(lista).append("\n\n")
+        append("És um cozinheiro português prático. Tenho isto em casa (número. artigo):\n").append(lista).append("\n\n")
         append("Sugere 4 receitas para o ").append(regime.lowercase()).append(", caseiras e simples, em português de Portugal. ")
         append("Cada receita usa pelo menos um artigo da lista, de preferência os que acabam primeiro. ")
-        append("Podes assumir básicos de despensa (sal, azeite, alho, cebola, arroz, massa, batata) e põe-nos em \"outros\". ")
+        append("Podes assumir básicos de despensa (sal, azeite, alho, cebola, arroz, massa, batata) e indicá-los nos outros ingredientes. ")
         if (evitar.isNotEmpty()) append("Não repitas estas: ").append(evitar.joinToString("; ")).append(". ")
-        append("Responde só com JSON neste formato: ")
-        append("{\"receitas\":[{\"nome\":\"...\",\"minutos\":30,\"usa\":[1,4],\"outros\":[\"cebola\"],\"passos\":[\"...\"]}]}. ")
-        append("\"usa\" tem os números dos artigos da lista. Entre 3 e 6 passos curtos.")
+        append("Responde só com 4 linhas, uma por receita, sem títulos, sem numeração e sem mais texto, neste formato exato:\n")
+        append("Nome da receita | Minutos | Números dos artigos usados, separados por vírgulas | Outros ingredientes, separados por ; | Passos curtos, separados por ;\n")
+        append("Exemplo: Arroz de frango | 35 | 2, 5 | cebola; arroz; azeite | Refogar a cebola; Juntar o frango; Juntar o arroz e a água; Cozer 15 minutos")
     }
 
+    // Pedido igual ao da voz e da previsão de compras (só modelo e mensagem), que já funcionam
     val json = JSONObject().apply {
-        val modelo = escolherModelo(MODELOS_TEXTO)
-        put("model", modelo)
-        put("temperature", 0.7)
-        // Sem limite de tokens: os modelos que "pensam" antes de responder gastam parte do limite a pensar
-        // e a resposta saía cortada a meio. Com pouco raciocínio a resposta também chega mais depressa.
-        if (modelo.startsWith("openai/gpt-oss")) put("reasoning_effort", "low")
-        put("messages", JSONArray()
-            .put(JSONObject().put("role", "system").put("content", "És um cozinheiro português prático. Respondes apenas com JSON válido, sem texto antes nem depois."))
-            .put(JSONObject().put("role", "user").put("content", pedido)))
+        put("model", escolherModelo(MODELOS_TEXTO))
+        put("messages", JSONArray().put(JSONObject().apply {
+            put("role", "user")
+            put("content", pedido)
+        }))
     }
     val resposta = chamarGroqApi(json)
-    val inicio = resposta.indexOf('{')
-    val fim = resposta.lastIndexOf('}')
-    if (inicio < 0 || fim <= inicio) throw IllegalStateException("A IA não devolveu receitas. Tenta outra vez.")
-    val receitas = try { JSONObject(resposta.substring(inicio, fim + 1)).optJSONArray("receitas") ?: JSONArray() }
-        catch (_: org.json.JSONException) { throw IllegalStateException("A resposta da IA veio incompleta. Tenta outra vez.") }
 
-    fun textos(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optString(it).trim().ifBlank { null } }
-
-    return (0 until receitas.length()).mapNotNull { i ->
-        val r = receitas.optJSONObject(i) ?: return@mapNotNull null
-        val nome = r.optString("nome").trim()
-        if (nome.isBlank()) return@mapNotNull null
-        val numeros = r.optJSONArray("usa")
-        val usados = (0 until (numeros?.length() ?: 0)).mapNotNull { artigos.getOrNull(numeros!!.optInt(it, 0) - 1) }.distinct()
+    // Uma receita por linha: Nome | Minutos | Artigos | Outros | Passos (o mesmo formato com "|" que o talão e a voz usam)
+    fun lista(t: String?) = t.orEmpty().split(";").map { it.trim().trimStart('-', '*', ' ') }.filter { it.isNotBlank() }
+    return resposta.lines().mapNotNull { linha ->
+        val partes = linha.split("|").map { it.trim() }
+        if (partes.size < 5) return@mapNotNull null
+        val nome = partes[0].replace(Regex("^[\\d.\\-*#\\s]+"), "").replace("**", "").trim()
+        if (nome.isBlank() || nome.equals("Nome da receita", true)) return@mapNotNull null
+        val usados = Regex("\\d+").findAll(partes[2]).mapNotNull { artigos.getOrNull(it.value.toInt() - 1) }.distinct().toList()
         Receita(
             nome = nome,
-            minutos = r.optInt("minutos", 0),
+            minutos = Regex("\\d+").find(partes[1])?.value?.toIntOrNull() ?: 0,
             usa = usados,
-            outros = textos(r.optJSONArray("outros")),
-            passos = textos(r.optJSONArray("passos")),
+            outros = lista(partes[3]),
+            passos = lista(partes.drop(4).joinToString(";")),
             descongelar = usados.any { item -> arcas.find { it.id == item.arcaId }?.tipo == "Arca" }
         )
-    }.distinctBy { it.nome.lowercase() }.ifEmpty { throw IllegalStateException("A IA não devolveu receitas. Tenta outra vez.") }
+    }.distinctBy { it.nome.lowercase() }.ifEmpty {
+        // Mostra o início da resposta para se perceber o que a IA devolveu
+        throw IllegalStateException("A IA respondeu noutro formato. Tenta outra vez. (" + resposta.take(120).replace("\n", " ") + ")")
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
