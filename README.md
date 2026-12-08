@@ -2,6 +2,14 @@
 
 App Android para gerir a arca congeladora: stock com validades, gastos, lista de compras, leitor de códigos de barras e IA para registar artigos por voz ou pela foto do talão. Os dados ficam guardados no Firebase.
 
+## O que faz
+
+- **Stock por espaço:** arcas, frigoríficos e despensa, partilhados com quem quiseres. As arcas e os frigoríficos aparecem desenhados, com cestos e prateleiras por categoria, e há também a vista em lista.
+- **Validades:** cada artigo mostra quantos dias faltam, com aviso no telemóvel antes de expirar. Os expirados ficam a vermelho e podem ser registados como desperdício.
+- **Receitas com o que tens:** nas Ementas, a IA sugere receitas para o almoço ou o jantar com os artigos dentro da validade, primeiro os que acabam mais cedo. Cada receita mostra o que usa, o que falta e os passos, e entra na ementa do dia com um toque.
+- **Registo rápido:** código de barras (com a foto do produto da Open Food Facts), voz e leitura do talão com IA.
+- **Compras e gastos:** listas de compras partilhadas, previsão do que falta comprar e gastos por espaço.
+
 ## Descarregar
 
 A versão mais recente está em [Releases](https://github.com/JoaoAntunesss/Freezer/releases/latest): descarrega o `freezer.apk` e instala-o (o Android pede para autorizar a instalação a partir dessa origem). As versões seguintes instalam-se por cima, sem perder dados, e a própria app avisa quando há uma nova.
