@@ -68,9 +68,12 @@ private suspend fun pedirReceitas(viewModel: ArcaViewModel, artigos: List<ItemAr
     }
 
     val json = JSONObject().apply {
-        put("model", escolherModelo(MODELOS_TEXTO))
+        val modelo = escolherModelo(MODELOS_TEXTO)
+        put("model", modelo)
         put("temperature", 0.7)
-        put("max_tokens", 3000)
+        // Sem limite de tokens: os modelos que "pensam" antes de responder gastam parte do limite a pensar
+        // e a resposta saía cortada a meio. Com pouco raciocínio a resposta também chega mais depressa.
+        if (modelo.startsWith("openai/gpt-oss")) put("reasoning_effort", "low")
         put("messages", JSONArray()
             .put(JSONObject().put("role", "system").put("content", "És um cozinheiro português prático. Respondes apenas com JSON válido, sem texto antes nem depois."))
             .put(JSONObject().put("role", "user").put("content", pedido)))
@@ -79,7 +82,8 @@ private suspend fun pedirReceitas(viewModel: ArcaViewModel, artigos: List<ItemAr
     val inicio = resposta.indexOf('{')
     val fim = resposta.lastIndexOf('}')
     if (inicio < 0 || fim <= inicio) throw IllegalStateException("A IA não devolveu receitas. Tenta outra vez.")
-    val receitas = JSONObject(resposta.substring(inicio, fim + 1)).optJSONArray("receitas") ?: JSONArray()
+    val receitas = try { JSONObject(resposta.substring(inicio, fim + 1)).optJSONArray("receitas") ?: JSONArray() }
+        catch (_: org.json.JSONException) { throw IllegalStateException("A resposta da IA veio incompleta. Tenta outra vez.") }
 
     fun textos(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optString(it).trim().ifBlank { null } }
 
@@ -126,7 +130,14 @@ fun SugestaoReceitas(
                 receitas = pedirReceitas(viewModel, artigos, regime, anteriores)
                 aberta = null
             } catch (e: Exception) {
-                erro = if (e is IllegalStateException) e.message else "Não foi possível usar a IA. Verifica a ligação e tenta de novo."
+                val codigo = Regex("Erro Groq \\((\\d+)\\)").find(e.message.orEmpty())?.groupValues?.get(1)
+                erro = when {
+                    e is IllegalStateException -> e.message
+                    codigo == "401" || codigo == "403" -> "A chave da IA foi recusada ($codigo). É preciso pôr uma chave válida no segredo GROQ_API_KEY do GitHub."
+                    codigo == "429" -> "A IA atingiu o limite de pedidos. Tenta daqui a um minuto."
+                    codigo != null -> "A IA devolveu um erro ($codigo). Tenta de novo."
+                    else -> "Não foi possível usar a IA. Verifica a ligação e tenta de novo. (${e.javaClass.simpleName})"
+                }
             } finally {
                 aPensar = false
             }

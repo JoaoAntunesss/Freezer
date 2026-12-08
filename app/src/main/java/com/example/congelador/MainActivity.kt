@@ -948,7 +948,7 @@ class ArcaViewModel : ViewModel() {
                         val nome = partes[0].trim()
                         val qtd = partes[1].trim()
                         val cat = partes.getOrNull(2)?.trim() ?: "Geral"
-                        if (nome.isNotBlank() && !nome.startsWith("-") && !nome.equals("Nome", true)) adicionarItemCompra(ItemCompra(listaId = listaId, nome = nome, quantidade = qtd, categoria = cat, loja = "Sugerido por IA"))
+                        if (nome.isNotBlank() && !nome.startsWith("-") && !nome.equals("Nome", true) && !nome.equals("Nenhum", true) && qtd != "0") adicionarItemCompra(ItemCompra(listaId = listaId, nome = nome, quantidade = qtd, categoria = cat, loja = "Sugerido por IA"))
                     }
                 }
             } catch (e: Exception) {
