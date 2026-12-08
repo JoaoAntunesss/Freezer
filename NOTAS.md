@@ -39,3 +39,11 @@ Faz Sync do Gradle e compila. Sem a chave, a app funciona, só a IA (voz/foto) m
 - Para publicar uma versão nova: subir `versionCode`/`versionName` em `app/build.gradle.kts` e fazer push. O `publicar.ps1` foi retirado.
 - Para compilar neste PC com a mesma chave, acrescentar ao `local.properties`: `KEYSTORE=C:/Users/.../freezer.jks`, `KEYSTORE_PASS=...`, `KEY_ALIAS=freezer`.
 - Passagem da 1.3 para a 1.4: a chave mudou, por isso é preciso desinstalar uma vez e instalar o APK dos Releases (os dados ficam, estão no Firebase).
+
+## 1.9 — frigorífico e arca desenhados
+- Arcas e frigoríficos abrem em "Desenho": frigorífico com prateleiras, arca com a tampa aberta e cestos (um por categoria). "Lista" mostra a vista anterior. A despensa fica em lista.
+- Artigos com código de barras mostram a foto da Open Food Facts (o código é enviado a esse serviço; convém referir na política de privacidade). Sem foto, aparece uma embalagem desenhada.
+- Depois de retirar uma unidade há "Anular".
+- A estrutura dos dados no Firebase não mudou.
+- Corrigido: ao tirar uma unidade dentro de um cesto/prateleira, a janela já não fecha sozinha.
+- Ementas: "Receitas com o que tens". A IA sugere 4 receitas (almoço ou jantar) com os artigos dentro da validade, primeiro os que acabam mais cedo; os expirados ficam de fora. Cada receita mostra o que usa dos teus espaços, o que falta, os passos e se é preciso descongelar. "Pôr na ementa" guarda-a no dia escolhido. Para a IA só vão nomes, categorias, quantidades e dias de validade.

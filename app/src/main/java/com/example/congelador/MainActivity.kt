@@ -200,11 +200,11 @@ data class HistoricoPreco(
 private val GROQ_API_KEY: String = BuildConfig.GROQ_API_KEY
 // Os modelos antigos (llama3-8b-8192, llama-3.2-11b-vision-preview) foram desligados pelo Groq e a IA deixou de funcionar.
 // Agora a app pergunta ao Groq que modelos existem e usa o primeiro desta lista que estiver disponível.
-private val MODELOS_TEXTO = listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "llama-3.1-8b-instant")
+internal val MODELOS_TEXTO = listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "llama-3.1-8b-instant")
 private val MODELOS_VISAO = listOf("qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct")
 @Volatile private var modelosDisponiveis: Set<String>? = null
 
-private suspend fun escolherModelo(preferidos: List<String>): String = withContext(Dispatchers.IO) {
+internal suspend fun escolherModelo(preferidos: List<String>): String = withContext(Dispatchers.IO) {
     val disponiveis = modelosDisponiveis ?: try {
         val conn = URL("https://api.groq.com/openai/v1/models").openConnection() as HttpURLConnection
         conn.setRequestProperty("Authorization", "Bearer $GROQ_API_KEY")
@@ -224,7 +224,7 @@ private const val RTDB_URL = "https://congelador-bdba6-default-rtdb.europe-west1
 
 private fun mensagemErroIa(e: Exception): String = "Não foi possível usar a IA. Verifica a ligação e tenta de novo. (${e.message})"
 
-private suspend fun chamarGroqApi(payload: JSONObject): String = withContext(Dispatchers.IO) {
+internal suspend fun chamarGroqApi(payload: JSONObject): String = withContext(Dispatchers.IO) {
     if (GROQ_API_KEY.isBlank()) throw IllegalStateException("Chave da IA não configurada")
     val url = URL("https://api.groq.com/openai/v1/chat/completions")
     val conn = url.openConnection() as HttpURLConnection
@@ -271,10 +271,10 @@ private fun inicioDoDia(ms: Long): Long = Calendar.getInstance().apply {
     set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-private fun diasAte(validade: Long): Int =
+internal fun diasAte(validade: Long): Int =
     Math.round((inicioDoDia(validade) - inicioDoDia(System.currentTimeMillis())) / 86_400_000.0).toInt()
 
-private fun textoValidade(dias: Int): String = when {
+internal fun textoValidade(dias: Int): String = when {
     dias < 0 -> "Expirado"
     dias == 0 -> "Expira hoje"
     dias == 1 -> "Expira amanhã"
@@ -1130,18 +1130,18 @@ fun agendarVerificacaoDiaria(context: Context) {
 }
 
 // Paleta "gelo": fundo azul-ardósia, superfícies em camadas, um só acento (céu -> turquesa).
-private val BgDark = Color(0xFF0A0F1A)
-private val SurfaceDark = Color(0xFF121A29)
+internal val BgDark = Color(0xFF0A0F1A)
+internal val SurfaceDark = Color(0xFF121A29)
 private val SurfaceHigh = Color(0xFF1A2438)
-private val AccentStart = Color(0xFF38BDF8)
+internal val AccentStart = Color(0xFF38BDF8)
 private val AccentEnd = Color(0xFF2DD4BF)
-private val ErrorColor = Color(0xFFF87171)
-private val WarnColor = Color(0xFFFBBF24)
+internal val ErrorColor = Color(0xFFF87171)
+internal val WarnColor = Color(0xFFFBBF24)
 private val OkColor = Color(0xFF34D399)
-private val TextPrimary = Color(0xFFF1F5F9)
-private val TextSecondary = Color(0xFF94A3B8)
+internal val TextPrimary = Color(0xFFF1F5F9)
+internal val TextSecondary = Color(0xFF94A3B8)
 private val OutlineColor = Color(0xFF2B3A55)
-private val GlassBorder = Color.White.copy(alpha = 0.07f)
+internal val GlassBorder = Color.White.copy(alpha = 0.07f)
 val AestheticGradient = Brush.horizontalGradient(listOf(AccentStart, AccentEnd))
 
 private val FreezerColors = darkColorScheme(
@@ -1663,6 +1663,8 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
     var tipoFiltroVisual by rememberSaveable { mutableStateOf("Todos") }
     var categoriaFiltro by rememberSaveable { mutableStateOf("Todas") }
     var pesquisaStock by rememberSaveable { mutableStateOf("") }
+    var vistaDesenho by rememberSaveable { mutableStateOf(true) }
+    var itemUsado by remember { mutableStateOf<ItemArca?>(null) }
     var itemParaApagar by remember { mutableStateOf<ItemArca?>(null) }
     var novoNomeEditado by rememberSaveable { mutableStateOf("") }
     var novoPrecoEditado by rememberSaveable { mutableStateOf("") }
@@ -1746,7 +1748,9 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
             Spacer(modifier = Modifier.height(12.dp))
 
             if (todasArcas.isNotEmpty()) {
-                val itensDaArca = arcaAtual?.let { a -> viewModel.itensItemFiltradoPorCategoria(a.id, categoriaFiltro)
+                // Desenho só para arcas e frigoríficos; a despensa fica em lista
+                val modoDesenho = vistaDesenho && arcaAtual != null && arcaAtual.tipo != "Despensa"
+                val itensDaArca = arcaAtual?.let { a -> viewModel.itensItemFiltradoPorCategoria(a.id, if (modoDesenho) "Todas" else categoriaFiltro)
                     .filter { pesquisaStock.isBlank() || it.nome.contains(pesquisaStock.trim(), ignoreCase = true) } } ?: emptyList()
                 // Tudo desliza em conjunto: ao puxar para cima, a lista de artigos fica com o ecrã inteiro.
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -1765,14 +1769,16 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    categoriasDisponiveis.forEach { cat ->
-                        FilterChip(
-                            selected = categoriaFiltro == cat, onClick = { categoriaFiltro = cat },
-                            label = { Text(cat, style = MaterialTheme.typography.bodySmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextSecondary),
-                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = categoriaFiltro == cat, borderColor = GlassBorder, selectedBorderColor = AccentStart)
-                        )
+                if (!modoDesenho) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        categoriasDisponiveis.forEach { cat ->
+                            FilterChip(
+                                selected = categoriaFiltro == cat, onClick = { categoriaFiltro = cat },
+                                label = { Text(cat, style = MaterialTheme.typography.bodySmall) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextSecondary),
+                                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = categoriaFiltro == cat, borderColor = GlassBorder, selectedBorderColor = AccentStart)
+                            )
+                        }
                     }
                 }
 
@@ -1803,6 +1809,19 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                 Spacer(modifier = Modifier.height(16.dp))
                 if (arcaAtual != null) {
                     if (arcaAtual.tipo != "Despensa") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(true to "Desenho", false to "Lista").forEach { (desenho, rotulo) ->
+                                FilterChip(
+                                    selected = vistaDesenho == desenho, onClick = { vistaDesenho = desenho },
+                                    label = { Text(rotulo) },
+                                    leadingIcon = if (vistaDesenho == desenho) ({ Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, selectedLeadingIconColor = BgDark, containerColor = SurfaceDark, labelColor = TextPrimary)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    if (arcaAtual.tipo != "Despensa" && !modoDesenho) {
                         DesenhoArcaTech(percentagem = viewModel.getOcupacaoAtual(arcaAtual), volumeOcupado = viewModel.getVolumeOcupadoNum(arcaAtual.id), capacidadeTotal = arcaAtual.capacidadeLitros)
                         Spacer(modifier = Modifier.height(12.dp))
                     }
@@ -1839,14 +1858,16 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    val itensResumo = viewModel.listaItens.filter { it.arcaId == arcaAtual.id }
-                    val aExpirarResumo = itensResumo.count { it.dataValidade != null && diasAte(it.dataValidade) in 0..viewModel.diasAvisoValidade }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MosaicoResumo("${itensResumo.sumOf { it.quantidade }}", "Unidades", AccentStart, Icons.Default.Inventory2, Modifier.weight(1f))
-                        MosaicoResumo("${itensResumo.size}", "Artigos", AccentEnd, Icons.Default.Category, Modifier.weight(1f))
-                        MosaicoResumo("$aExpirarResumo", "A expirar", if (aExpirarResumo > 0) WarnColor else OkColor, if (aExpirarResumo > 0) Icons.Default.Schedule else Icons.Default.CheckCircle, Modifier.weight(1f))
+                    if (!modoDesenho) {
+                        val itensResumo = viewModel.listaItens.filter { it.arcaId == arcaAtual.id }
+                        val aExpirarResumo = itensResumo.count { it.dataValidade != null && diasAte(it.dataValidade) in 0..viewModel.diasAvisoValidade }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MosaicoResumo("${itensResumo.sumOf { it.quantidade }}", "Unidades", AccentStart, Icons.Default.Inventory2, Modifier.weight(1f))
+                            MosaicoResumo("${itensResumo.size}", "Artigos", AccentEnd, Icons.Default.Category, Modifier.weight(1f))
+                            MosaicoResumo("$aExpirarResumo", "A expirar", if (aExpirarResumo > 0) WarnColor else OkColor, if (aExpirarResumo > 0) Icons.Default.Schedule else Icons.Default.CheckCircle, Modifier.weight(1f))
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = pesquisaStock, onValueChange = { pesquisaStock = it },
                         placeholder = { Text("Pesquisar artigo...", color = TextSecondary) },
@@ -1859,8 +1880,51 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                 }
                         }
                     }
+                    val cartaoDoArtigo: @Composable (ItemArca) -> Unit = { item ->
+                        val dias = item.dataValidade?.let { diasAte(it) }
+                        val expirou = dias != null && dias < 0
+                        val expiraBreve = dias != null && dias in 0..viewModel.diasAvisoValidade
+
+                        CartaoArtigo(
+                            item = item, expirou = expirou, expiraBreve = expiraBreve,
+                            onMenos = {
+                                itemUsado = item
+                                if (item.quantidade <= 1) viewModel.removerItem(item)
+                                else viewModel.atualizarItemArca(item.copy(quantidade = item.quantidade - 1))
+                            },
+                            onMais = { itemUsado = null; viewModel.atualizarItemArca(item.copy(quantidade = item.quantidade + 1)) },
+                            onEditar = {
+                                itemUsado = null
+                                itemParaEditar = item
+                                novaQtdEditada = item.quantidade.toString()
+                                novosLitrosEditados = item.litrosVolume?.toString() ?: ""
+                                novoNomeEditado = item.nome; novoPrecoEditado = item.preco?.toString() ?: ""; dataSelecionada = item.dataValidade
+                            },
+                            onApagar = { itemUsado = null; itemParaApagar = item },
+                            onDeitarFora = { itemUsado = null; viewModel.deitarFora(item); Toast.makeText(contextoApp, "${item.nome} registado como desperdício.", Toast.LENGTH_SHORT).show() }
+                        )
+                    }
                     if (arcaAtual != null) {
-                        if (itensDaArca.isEmpty()) {
+                        itemUsado?.let { antes ->
+                            item(key = "desfazer") {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Usaste 1: ${antes.nome}", color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { viewModel.atualizarItemArca(antes); itemUsado = null }) { Text("Anular", color = AccentStart) }
+                                }
+                            }
+                        }
+                        if (modoDesenho && pesquisaStock.isBlank()) {
+                            item(key = "desenho") {
+                                VistaEspaco(arcaAtual, itensDaArca, viewModel.diasAvisoValidade, viewModel.getVolumeOcupadoNum(arcaAtual.id)) { artigo ->
+                                    Column {
+                                        cartaoDoArtigo(artigo)
+                                        if (itemUsado?.id == artigo.id) {
+                                            TextButton(onClick = { itemUsado?.let { viewModel.atualizarItemArca(it) }; itemUsado = null }) { Text("Anular", color = AccentStart) }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (itensDaArca.isEmpty()) {
                             item {
                                 Box(modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
                                     EstadoVazio(Icons.Default.Inventory2, if (pesquisaStock.isBlank() && categoriaFiltro == "Todas") "Ainda sem artigos" else "Nada encontrado",
@@ -1868,28 +1932,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                                 }
                             }
                         } else {
-                            items(itensDaArca) { item ->
-                                val dias = item.dataValidade?.let { diasAte(it) }
-                                val expirou = dias != null && dias < 0
-                                val expiraBreve = dias != null && dias in 0..viewModel.diasAvisoValidade
-
-                                CartaoArtigo(
-                                    item = item, expirou = expirou, expiraBreve = expiraBreve,
-                                    onMenos = {
-                                        if (item.quantidade <= 1) viewModel.removerItem(item)
-                                        else viewModel.atualizarItemArca(item.copy(quantidade = item.quantidade - 1))
-                                    },
-                                    onMais = { viewModel.atualizarItemArca(item.copy(quantidade = item.quantidade + 1)) },
-                                    onEditar = {
-                                        itemParaEditar = item
-                                        novaQtdEditada = item.quantidade.toString()
-                                        novosLitrosEditados = item.litrosVolume?.toString() ?: ""
-                                        novoNomeEditado = item.nome; novoPrecoEditado = item.preco?.toString() ?: ""; dataSelecionada = item.dataValidade
-                                    },
-                                    onApagar = { itemParaApagar = item },
-                                    onDeitarFora = { viewModel.deitarFora(item); Toast.makeText(contextoApp, "${item.nome} registado como desperdício.", Toast.LENGTH_SHORT).show() }
-                                )
-                            }
+                            items(itensDaArca) { cartaoDoArtigo(it) }
                         }
                     }
                 }
@@ -2204,6 +2247,7 @@ fun ArcaViewModel.itensItemFiltradoPorCategoria(arcaId: String, categoria: Strin
 @Composable
 fun EcraEmentas(viewModel: ArcaViewModel) {
     var mostrarDialogo by rememberSaveable { mutableStateOf(false) }
+    var mostrarReceitas by rememberSaveable { mutableStateOf(false) }
 
     val calendarAtual = Calendar.getInstance()
     val anoAtualNum = calendarAtual.get(Calendar.YEAR)
@@ -2247,6 +2291,15 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("NOVA", fontWeight = FontWeight.Bold)
             }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { mostrarReceitas = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, AccentStart.copy(alpha = 0.5f)), colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentStart)
+        ) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Receitas com o que tens", fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -2422,6 +2475,18 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
             )
         }
 
+        if (mostrarReceitas) {
+            SugestaoReceitas(
+                viewModel = viewModel,
+                destino = "dia ${diaSelecionadoParaVer ?: diaHojeNum} de $mesAnoStr",
+                onFechar = { mostrarReceitas = false },
+                onGuardar = { regime, receita ->
+                    viewModel.guardarEmentaMensal(EmentaMensal(mesAno = mesAnoStr, diaMes = diaSelecionadoParaVer ?: diaHojeNum.toString(), regimeRefeicao = regime,
+                        prato = receita.nome, ingredientesNecessarios = receita.ingredientes(), requerDescongelamento = receita.descongelar))
+                    Toast.makeText(contextoApp, "${receita.nome} adicionada à ementa.", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
         ementaParaPartilhar?.let { selEmentaParaPartilhar ->
             AlertDialog(
                 onDismissRequest = { ementaParaPartilhar = null }, containerColor = SurfaceDark,
