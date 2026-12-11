@@ -20,8 +20,8 @@ android {
         applicationId = "com.example.congelador"
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.9.3"
+        versionCode = 14
+        versionName = "1.10"
         buildConfigField("String", "GROQ_API_KEY", "\"${chavesLocais.getProperty("GROQ_API_KEY", System.getenv("GROQ_API_KEY") ?: "")}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -86,6 +86,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation(platform("com.google.firebase:firebase-bom:33.0.0"))
 
     // Os serviços que vamos usar na Arca:

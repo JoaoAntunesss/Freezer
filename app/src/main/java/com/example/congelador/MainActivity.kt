@@ -136,7 +136,12 @@ data class ItemArca(
     val categoria: String = "Geral",
     val preco: Float? = null,
     val codigoBarras: String? = null,
-    val dataRegisto: Long = System.currentTimeMillis()
+    val dataRegisto: Long = System.currentTimeMillis(),
+    // peso (g) ou volume (ml) de UMA embalagem; o total é × quantidade
+    val pesoUnidade: Float? = null,
+    val unidadePeso: String = "g",
+    // foto pequena em JPEG (base64), tirada ao adicionar o artigo
+    val foto: String? = null
 )
 
 data class ListaCompras(
@@ -894,13 +899,15 @@ class ArcaViewModel : ViewModel() {
         return if (arca.capacidadeLitros > 0) (volumeOcupado / arca.capacidadeLitros).coerceIn(0f, 1f) else 0f
     }
 
-    fun processarVozComGemini(textoFalado: String, onPreenchido: (nome: String, qtd: Int, diasValidade: Int?) -> Unit) {
+    fun processarVozComGemini(textoFalado: String, onPreenchido: (nome: String, qtd: Int, diasValidade: Int?, pesoPorEmbalagem: String?) -> Unit) {
         viewModelScope.launch {
             try {
                 val prompt = """
                     Analisa o seguinte pedido de voz para adicionar um item: "$textoFalado".
-                    Extrai o nome do produto, a quantidade (número inteiro, padrão 1) e os dias até à validade a partir de hoje (número inteiro ou null).
-                    Responde estritamente no formato: Nome | Quantidade | DiasValidade
+                    Extrai o nome do produto, a quantidade de embalagens (número inteiro, padrão 1), os dias até à validade a partir de hoje (número inteiro ou null)
+                    e o peso ou volume de UMA embalagem com a unidade (ex.: "400 g", "1 kg", "330 ml", ou null se não for dito).
+                    Exemplo: "9 embalagens de panados de 400 gramas" → Panados | 9 | null | 400 g
+                    Responde estritamente no formato: Nome | Quantidade | DiasValidade | PesoPorEmbalagem
                 """.trimIndent()
 
                 val json = JSONObject().apply {
@@ -917,10 +924,11 @@ class ArcaViewModel : ViewModel() {
                     val nome = partes[0].trim()
                     val qtd = partes[1].trim().toIntOrNull() ?: 1
                     val dias = partes.getOrNull(2)?.trim()?.filter { it.isDigit() || it == '-' }?.toIntOrNull()
-                    onPreenchido(nome, qtd, dias)
+                    val peso = partes.getOrNull(3)?.trim()?.takeIf { it.any(Char::isDigit) }
+                    onPreenchido(nome, qtd, dias, peso)
                 }
             } catch (_: Exception) {
-                onPreenchido(textoFalado, 1, null)
+                onPreenchido(textoFalado, 1, null, null)
             }
         }
     }
@@ -1224,6 +1232,7 @@ private fun CartaoArtigo(item: ItemArca, expirou: Boolean, expiraBreve: Boolean,
     ) {
         Row(modifier = Modifier.height(IntrinsicSize.Min).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(5.dp).fillMaxHeight().background(estado))
+            if (!item.foto.isNullOrBlank()) MiniaturaFoto(item.foto, Modifier.padding(start = 10.dp).size(52.dp))
             Column(modifier = Modifier.weight(1f).padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(item.nome, fontWeight = FontWeight.SemiBold, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1231,6 +1240,7 @@ private fun CartaoArtigo(item: ItemArca, expirou: Boolean, expiraBreve: Boolean,
                     if (item.dataValidade != null) Etiqueta(textoValidade(diasAte(item.dataValidade)), if (estado == OutlineColor) TextSecondary else estado)
                 }
                 val partes = mutableListOf<String>()
+                textoPeso(item)?.let { partes.add(it) }
                 if (item.litrosVolume != null && item.litrosVolume > 0f) partes.add("${item.litrosVolume} L")
                 if (item.preco != null && item.preco > 0f) partes.add(String.format(Locale.getDefault(), "%.2f €", item.preco))
                 if (item.dataValidade != null) partes.add(SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(item.dataValidade)))
@@ -1693,8 +1703,14 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
     var precoItemStock by rememberSaveable { mutableStateOf("") }
     var codigoBarrasItem by rememberSaveable { mutableStateOf("") }
     var categoriaItem by rememberSaveable { mutableStateOf("Carnes") }
+    var pesoItem by rememberSaveable { mutableStateOf("") }
+    var unidadePesoItem by rememberSaveable { mutableStateOf("g") }
+    var fotoItem by remember { mutableStateOf<String?>(null) }
 
     var itemParaEditar by remember { mutableStateOf<ItemArca?>(null) }
+    var novoPesoEditado by rememberSaveable { mutableStateOf("") }
+    var novaUnidadeEditada by rememberSaveable { mutableStateOf("g") }
+    var novaFotoEditada by remember { mutableStateOf<String?>(null) }
     var novaQtdEditada by rememberSaveable { mutableStateOf("") }
     var novosLitrosEditados by rememberSaveable { mutableStateOf("") }
 
@@ -1709,7 +1725,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
 
-    val categoriasDisponiveis = listOf("Todas", "Carnes", "Peixe", "Legumes", "Pratos Prontos", "Bebidas", "Geral")
+    val categoriasDisponiveis = listOf("Todas") + categoriasDe(arcaAtual?.tipo)
     val contextoApp = LocalContext.current
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
@@ -1721,9 +1737,13 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
             val falado = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.getOrNull(0) ?: ""
             if (falado.isNotBlank()) {
                 Toast.makeText(contextoApp, "A interpretar...", Toast.LENGTH_SHORT).show()
-                viewModel.processarVozComGemini(falado) { nome, qtd, dias ->
+                viewModel.processarVozComGemini(falado) { nome, qtd, dias, peso ->
                     nomeItem = nome
                     qtdItem = qtd.toString()
+                    pesoItem = peso?.let { lerPeso(it, unidadePesoItem).first?.let { v -> if (v == v.toLong().toFloat()) v.toLong().toString() else v.toString() } } ?: ""
+                    peso?.let { unidadePesoItem = lerPeso(it, unidadePesoItem).second }
+                    fotoItem = null
+                    if (categoriaItem !in categoriasDe(arcaAtual?.tipo)) categoriaItem = categoriasDe(arcaAtual?.tipo).first()
                     if (dias != null && dias > 0) {
                         val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, dias) }
                         dataSelecionada = cal.timeInMillis
@@ -1748,8 +1768,8 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
             Spacer(modifier = Modifier.height(12.dp))
 
             if (todasArcas.isNotEmpty()) {
-                // Desenho só para arcas e frigoríficos; a despensa fica em lista
-                val modoDesenho = vistaDesenho && arcaAtual != null && arcaAtual.tipo != "Despensa"
+                // Desenho para arcas, frigoríficos e despensas (prateleiras)
+                val modoDesenho = vistaDesenho && arcaAtual != null
                 val itensDaArca = arcaAtual?.let { a -> viewModel.itensItemFiltradoPorCategoria(a.id, if (modoDesenho) "Todas" else categoriaFiltro)
                     .filter { pesquisaStock.isBlank() || it.nome.contains(pesquisaStock.trim(), ignoreCase = true) } } ?: emptyList()
                 // Tudo desliza em conjunto: ao puxar para cima, a lista de artigos fica com o ecrã inteiro.
@@ -1808,7 +1828,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
 
                 Spacer(modifier = Modifier.height(16.dp))
                 if (arcaAtual != null) {
-                    if (arcaAtual.tipo != "Despensa") {
+                    run {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(true to "Desenho", false to "Lista").forEach { (desenho, rotulo) ->
                                 FilterChip(
@@ -1898,6 +1918,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                                 itemParaEditar = item
                                 novaQtdEditada = item.quantidade.toString()
                                 novosLitrosEditados = item.litrosVolume?.toString() ?: ""
+                                novoPesoEditado = pesoParaCampo(item); novaUnidadeEditada = item.unidadePeso; novaFotoEditada = item.foto
                                 novoNomeEditado = item.nome; novoPrecoEditado = item.preco?.toString() ?: ""; dataSelecionada = item.dataValidade
                             },
                             onApagar = { itemUsado = null; itemParaApagar = item },
@@ -1995,6 +2016,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                                                             qtdItem = "1"
                                                             litrosItem = ""
                                                             precoItemStock = ""
+                                                            pesoItem = ""; fotoItem = null
                                                             mostrarScannerCamera = false
                                                             mostrarDialogo = true
                                                             Toast.makeText(ctx, "Novo produto! Preencha os dados.", Toast.LENGTH_LONG).show()
@@ -2081,6 +2103,10 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
             )
         }
 
+        // a despensa tem categorias próprias (mercearia, enlatados…): ao abrir o formulário escolhe uma que exista neste espaço
+        LaunchedEffect(mostrarDialogo, arcaAtual?.tipo) {
+            if (mostrarDialogo && categoriaItem !in categoriasDe(arcaAtual?.tipo)) categoriaItem = categoriasDe(arcaAtual?.tipo).first()
+        }
         if (mostrarDialogo) {
             AlertDialog(
                 onDismissRequest = { mostrarDialogo = false }, containerColor = SurfaceDark,
@@ -2091,7 +2117,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
 
                         Text("Categoria:", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("Carnes", "Peixe", "Legumes", "Pratos Prontos", "Bebidas", "Geral").forEach { cat ->
+                            categoriasDe(arcaAtual?.tipo).forEach { cat ->
                                 FilterChip(
                                     selected = categoriaItem == cat, onClick = { categoriaItem = cat },
                                     label = { Text(cat, style = MaterialTheme.typography.bodySmall) },
@@ -2107,6 +2133,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                             }
                         }
 
+                        CampoPeso(pesoItem, { pesoItem = it }, unidadePesoItem, { unidadePesoItem = it }, qtdItem.toIntOrNull() ?: 1)
                         OutlinedTextField(value = precoItemStock, onValueChange = { precoItemStock = it }, label = { Text("Preço / Custo (€) - Opcional", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = codigoBarrasItem, onValueChange = { codigoBarrasItem = it }, label = { Text("Código de Barras", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
 
@@ -2114,13 +2141,17 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                         OutlinedButton(onClick = { mostrarDataPicker = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, GlassBorder)) {
                             Text("Validade: $strDataExibicao", color = if (dataSelecionada != null) AccentStart else TextSecondary)
                         }
+                        Text("Foto (para o reconhecer depois):", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        CampoFoto(fotoItem) { fotoItem = it }
                     }
                 },
                 confirmButton = {
                     Button(onClick = {
                         if (nomeItem.isNotBlank() && arcaAtual != null) {
-                            viewModel.adicionarItem(ItemArca(arcaId = arcaAtual.id, nome = nomeItem, quantidade = (qtdItem.toIntOrNull() ?: 1).coerceAtLeast(1), litrosVolume = numero(litrosItem), dataValidade = dataSelecionada, categoria = categoriaItem, preco = numero(precoItemStock), codigoBarras = codigoBarrasItem.ifBlank { null }))
-                            nomeItem = ""; qtdItem = ""; litrosItem = ""; precoItemStock = ""; codigoBarrasItem = ""; dataSelecionada = null; mostrarDialogo = false
+                            val (pesoLido, unidadeLida) = lerPeso(pesoItem, unidadePesoItem)
+                            val categoriaFinal = if (categoriaItem in categoriasDe(arcaAtual.tipo)) categoriaItem else "Geral"
+                            viewModel.adicionarItem(ItemArca(arcaId = arcaAtual.id, nome = nomeItem, quantidade = (qtdItem.toIntOrNull() ?: 1).coerceAtLeast(1), litrosVolume = numero(litrosItem), dataValidade = dataSelecionada, categoria = categoriaFinal, preco = numero(precoItemStock), codigoBarras = codigoBarrasItem.ifBlank { null }, pesoUnidade = pesoLido?.takeIf { it > 0f }, unidadePeso = unidadeLida, foto = fotoItem))
+                            nomeItem = ""; qtdItem = ""; litrosItem = ""; precoItemStock = ""; codigoBarrasItem = ""; pesoItem = ""; fotoItem = null; dataSelecionada = null; mostrarDialogo = false
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = AccentStart, contentColor = BgDark)) { Text("Guardar") }
                 },
@@ -2133,10 +2164,11 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                 onDismissRequest = { itemParaEditar = null }, containerColor = SurfaceDark,
                 title = { Text("Editar Artigo: ${selItemParaEditar.nome}", color = TextPrimary, fontWeight = FontWeight.Bold) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                         OutlinedTextField(value = novoNomeEditado, onValueChange = { novoNomeEditado = it }, label = { Text("Nome", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = novaQtdEditada, onValueChange = { novaQtdEditada = it }, label = { Text("Quantidade", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = novosLitrosEditados, onValueChange = { novosLitrosEditados = it }, label = { Text("Litros de Volume", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        CampoPeso(novoPesoEditado, { novoPesoEditado = it }, novaUnidadeEditada, { novaUnidadeEditada = it }, novaQtdEditada.toIntOrNull() ?: selItemParaEditar.quantidade)
+                        if (arcaAtual?.tipo != "Despensa") OutlinedTextField(value = novosLitrosEditados, onValueChange = { novosLitrosEditados = it }, label = { Text("Litros de Volume", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = novoPrecoEditado, onValueChange = { novoPrecoEditado = it }, label = { Text("Preço (€)", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedButton(onClick = { mostrarDataPicker = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, GlassBorder)) {
                             Text(
@@ -2144,15 +2176,18 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                                 color = if (dataSelecionada != null) AccentStart else TextSecondary
                             )
                         }
+                        CampoFoto(novaFotoEditada) { novaFotoEditada = it }
                     }
                 },
                 confirmButton = {
                     Button(onClick = {
+                        val (novoPeso, novaUn) = lerPeso(novoPesoEditado, novaUnidadeEditada)
                         val novaQtd = (novaQtdEditada.toIntOrNull() ?: selItemParaEditar.quantidade).coerceAtLeast(1)
                         val novosLitros = numero(novosLitrosEditados)
                         viewModel.atualizarItemArca(selItemParaEditar.copy(
                             nome = novoNomeEditado.trim().ifBlank { selItemParaEditar.nome },
                             quantidade = novaQtd, litrosVolume = novosLitros,
+                            pesoUnidade = novoPeso?.takeIf { it > 0f }, unidadePeso = novaUn, foto = novaFotoEditada,
                             preco = numero(novoPrecoEditado),
                             dataValidade = dataSelecionada
                         ))

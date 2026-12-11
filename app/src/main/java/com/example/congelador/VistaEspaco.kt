@@ -71,6 +71,12 @@ private fun Embalagem(categoria: String, modifier: Modifier = Modifier) {
             "Carnes" -> { bloco(0.04f, 0.38f, 0.92f, 0.56f, Color(0xFFE2E8F0)); bloco(0.12f, 0.46f, 0.76f, 0.40f, Color(0xFFDC6B6B), 0.18f); bloco(0.52f, 0.56f, 0.28f, 0.20f, rotulo) }
             "Peixe" -> { bloco(0.08f, 0.18f, 0.84f, 0.78f, Color(0xFF38BDF8), 0.14f); drawOval(rotulo, Offset(w * 0.22f, h * 0.45f), Size(w * 0.44f, h * 0.26f)); bloco(0.62f, 0.48f, 0.14f, 0.20f, rotulo) }
             "Legumes" -> { bloco(0.12f, 0.14f, 0.76f, 0.82f, Color(0xFF4D9F4A), 0.16f); bloco(0.12f, 0.14f, 0.76f, 0.09f, Color(0xFF2F6B2E), 0f); drawCircle(rotulo, w * 0.20f, Offset(w * 0.5f, h * 0.60f)) }
+            "Enlatados" -> { bloco(0.18f, 0.30f, 0.64f, 0.66f, Color(0xFF94A3B8), 0.10f); bloco(0.18f, 0.44f, 0.64f, 0.34f, Color(0xFFD97706), 0f); bloco(0.14f, 0.26f, 0.72f, 0.07f, Color(0xFF64748B), 0.04f) }
+            "Massas e Arroz" -> { bloco(0.20f, 0.08f, 0.60f, 0.88f, Color(0xFFFDE68A), 0.10f); bloco(0.20f, 0.08f, 0.60f, 0.16f, Color(0xFF1D4ED8), 0.04f); bloco(0.28f, 0.42f, 0.44f, 0.30f, rotulo) }
+            "Mercearia" -> { bloco(0.22f, 0.20f, 0.56f, 0.76f, Color(0xFFB45309), 0.14f); bloco(0.30f, 0.12f, 0.40f, 0.12f, Color(0xFF78350F), 0.06f); bloco(0.28f, 0.46f, 0.44f, 0.26f, rotulo) }
+            "Pequeno-almoço" -> { bloco(0.16f, 0.06f, 0.68f, 0.90f, Color(0xFFF59E0B), 0.06f); drawCircle(rotulo, w * 0.16f, Offset(w * 0.5f, h * 0.48f)) }
+            "Snacks" -> { bloco(0.12f, 0.24f, 0.76f, 0.70f, Color(0xFFEF4444), 0.20f); bloco(0.12f, 0.24f, 0.76f, 0.08f, Color(0xFFB91C1C), 0f); bloco(0.30f, 0.46f, 0.40f, 0.22f, rotulo) }
+            "Limpeza" -> { bloco(0.42f, 0.04f, 0.16f, 0.18f, Color(0xFF16A34A)); bloco(0.24f, 0.18f, 0.52f, 0.78f, Color(0xFF22C55E), 0.18f); bloco(0.32f, 0.48f, 0.36f, 0.22f, rotulo) }
             "Pratos Prontos" -> { bloco(0.06f, 0.24f, 0.88f, 0.70f, Color(0xFFE08A2E)); bloco(0.14f, 0.34f, 0.72f, 0.26f, rotulo) }
             else -> { bloco(0.16f, 0.14f, 0.68f, 0.14f, Color(0xFF64748B)); bloco(0.20f, 0.28f, 0.60f, 0.68f, Color(0xFFA78BFA), 0.14f); bloco(0.28f, 0.48f, 0.44f, 0.24f, rotulo) }
         }
@@ -83,7 +89,8 @@ private val Tinta = Color(0xFF0F172A)
 @Composable
 private fun Produto(item: ItemArca, diasAviso: Int, modifier: Modifier = Modifier) {
     val codigo = item.codigoBarras.orEmpty()
-    val foto by produceState<ImageBitmap?>(fotos.get(codigo), codigo) { value = fotoDoProduto(codigo) }
+    val fotoPropria = remember(item.foto) { fotoDoArtigo(item.foto) }
+    val foto by produceState<ImageBitmap?>(fotoPropria ?: fotos.get(codigo), codigo, fotoPropria) { value = fotoPropria ?: fotoDoProduto(codigo) }
     val dias = item.dataValidade?.let { diasAte(it) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(56.dp)) {
@@ -103,11 +110,11 @@ private fun Produto(item: ItemArca, diasAviso: Int, modifier: Modifier = Modifie
 
 /** Prateleira (frigorífico) ou cesto (arca): tocar abre a lista completa dessa categoria. */
 @Composable
-private fun Compartimento(nome: String, itens: List<ItemArca>, diasAviso: Int, lugares: Int, cesto: Boolean, onAbrir: () -> Unit, modifier: Modifier = Modifier) {
+private fun Compartimento(nome: String, itens: List<ItemArca>, diasAviso: Int, lugares: Int, cesto: Boolean, onAbrir: () -> Unit, modifier: Modifier = Modifier, madeira: Boolean = false) {
     val forma = if (cesto) RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 16.dp, bottomEnd = 16.dp) else RoundedCornerShape(4.dp)
     Column(
         modifier.clip(forma)
-            .background(Color.White.copy(alpha = if (cesto) 0.55f else 0.25f))
+            .background(if (madeira) Color(0xFFFFF7ED).copy(alpha = 0.35f) else Color.White.copy(alpha = if (cesto) 0.55f else 0.25f))
             .then(if (cesto) Modifier.border(2.dp, Color(0xFF94A3B8), forma) else Modifier)
             .clickable(onClickLabel = "Abrir $nome", onClick = onAbrir)
     ) {
@@ -121,7 +128,8 @@ private fun Compartimento(nome: String, itens: List<ItemArca>, diasAviso: Int, l
             repeat(lugares - visiveis.size) { Spacer(Modifier.weight(1f)) }
         }
         // rebordo de vidro da prateleira
-        if (!cesto) Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(7.dp).background(Brush.verticalGradient(listOf(Color.White, Color(0xFF7DB6D9)))))
+        if (madeira) Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(10.dp).background(Brush.verticalGradient(listOf(Color(0xFFD6A46B), Color(0xFFA16A35), Color(0xFF7C4A1E)))))
+        else if (!cesto) Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(7.dp).background(Brush.verticalGradient(listOf(Color.White, Color(0xFF7DB6D9)))))
         else Spacer(Modifier.height(8.dp))
     }
 }
@@ -141,6 +149,7 @@ fun VistaEspaco(
 ) {
     var aberto by remember(arca.id) { mutableStateOf<String?>(null) }
     val frigorifico = arca.tipo == "Frigorífico"
+    if (arca.tipo == "Despensa") { VistaDespensa(arca, itens, diasAviso, cartao); return }
     // Os itens chegam ordenados por validade, por isso o que acaba primeiro fica à vista
     val grupos = itens.groupBy { it.categoria }.toList()
     val metal = Brush.horizontalGradient(listOf(Color(0xFFB8C4D4), Color(0xFFF8FAFC), Color(0xFFCBD5E1)))
@@ -187,6 +196,49 @@ fun VistaEspaco(
         }
     }
 
+    aberto?.let { nome ->
+        val lista = itens.filter { it.categoria == nome }
+        if (lista.isEmpty()) { LaunchedEffect(nome) { aberto = null } }
+        else ModalBottomSheet(onDismissRequest = { aberto = null }, containerColor = BgDark) {
+            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+                item { Text(nome, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge) }
+                items(lista, key = { it.id }) { cartao(it) }
+            }
+        }
+    }
+}
+
+
+/** Despensa: armário de madeira com prateleiras, uma por categoria (mercearia, enlatados…). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VistaDespensa(arca: Arca, itens: List<ItemArca>, diasAviso: Int, cartao: @Composable (ItemArca) -> Unit) {
+    var aberto by remember(arca.id) { mutableStateOf<String?>(null) }
+    val grupos = itens.groupBy { it.categoria }.toList()
+    val madeira = Brush.horizontalGradient(listOf(Color(0xFF7C4A1E), Color(0xFFA16A35), Color(0xFF8B5A2B)))
+    val fundo = Brush.verticalGradient(listOf(Color(0xFFF5E6D3), Color(0xFFEAD3B5)))
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // cornija
+        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)).background(Color(0xFF5B3413)))
+        Column(Modifier.fillMaxWidth().background(madeira).padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(arca.nome, color = Color(0xFFFFF7ED), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("${itens.sumOf { it.quantidade }} embalagens", color = Color(0xFFFDE7CF), style = MaterialTheme.typography.labelMedium)
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(fundo).padding(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (grupos.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
+                        Text("Despensa vazia.\nToca no + para arrumar o primeiro artigo.", color = Tinta, textAlign = TextAlign.Center)
+                    }
+                } else grupos.forEach { (nome, lista) -> Compartimento(nome, lista, diasAviso, 4, false, { aberto = nome }, Modifier.fillMaxWidth(), madeira = true) }
+            }
+        }
+        // rodapé
+        Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp)).background(Color(0xFF5B3413)))
+        if (itens.any { !it.codigoBarras.isNullOrBlank() && it.foto.isNullOrBlank() }) {
+            Text("Fotos: Open Food Facts (CC BY-SA)", color = TextSecondary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
     aberto?.let { nome ->
         val lista = itens.filter { it.categoria == nome }
         if (lista.isEmpty()) { LaunchedEffect(nome) { aberto = null } }
