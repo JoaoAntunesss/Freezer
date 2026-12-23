@@ -85,21 +85,19 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.Query
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -113,8 +111,6 @@ import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 // --- MODELOS DE DADOS ---
 data class Arca(
@@ -294,24 +290,20 @@ class WidgetEditActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(background = Color.Transparent)) {
                 var textoNota by rememberSaveable { mutableStateOf("") }
                 var grupoIdAtual by rememberSaveable { mutableStateOf<String?>(null) }
+                var criadorAtual by rememberSaveable { mutableStateOf<String?>(null) }
                 var membrosAtuaisStr by rememberSaveable { mutableStateOf(FirebaseAuth.getInstance().currentUser?.email ?: "") }
                 val emailAtual = FirebaseAuth.getInstance().currentUser?.email
                 val context = LocalContext.current
 
                 LaunchedEffect(Unit) {
                     if (emailAtual != null) {
-                        FirebaseDatabase.getInstance(RTDB_URL).reference.child("quadro_notas_isolado").get().addOnSuccessListener { snapshot ->
-                            for (child in snapshot.children) {
-                                val membros = child.child("membros").getValue(String::class.java) ?: ""
-                                val criador = child.child("criador").getValue(String::class.java) ?: ""
-                                if (criador == emailAtual || membros.split(",").map { it.trim() }.contains(emailAtual)) {
-                                    grupoIdAtual = child.key
-                                    membrosAtuaisStr = membros
-                                    textoNota = child.child("texto").getValue(String::class.java) ?: ""
-                                    break
-                                }
+                        runCatching { lerMeus(FirebaseDatabase.getInstance(RTDB_URL).reference, "quadro_notas_isolado", emailAtual) }.getOrNull()
+                            ?.entries?.firstOrNull()?.let { (id, nota) ->
+                                grupoIdAtual = id
+                                criadorAtual = nota.child("criador").getValue(String::class.java) ?: emailAtual
+                                membrosAtuaisStr = nota.child("membros").getValue(String::class.java) ?: ""
+                                textoNota = nota.child("texto").getValue(String::class.java) ?: ""
                             }
-                        }
                     }
                 }
 
@@ -332,7 +324,7 @@ class WidgetEditActivity : ComponentActivity() {
                             onClick = {
                                 if (emailAtual != null) {
                                     val grupoId = grupoIdAtual ?: "nota_${emailAtual.replace(".", "_")}"
-                                    val dados = mapOf("criador" to emailAtual, "membros" to membrosAtuaisStr.ifBlank { emailAtual }, "texto" to textoNota)
+                                    val dados = mapOf("criador" to (criadorAtual ?: emailAtual), "membros" to membrosAtuaisStr.ifBlank { emailAtual }, "texto" to textoNota)
                                     FirebaseDatabase.getInstance(RTDB_URL).reference.child("quadro_notas_isolado").child(grupoId).setValue(dados)
                                         .addOnSuccessListener {
                                             val prefs = context.getSharedPreferences("FreezerPrefs", Context.MODE_PRIVATE)
@@ -474,6 +466,7 @@ class ArcaViewModel : ViewModel() {
     var notaPartilhada by mutableStateOf("")
     var membrosNotaAtual by mutableStateOf(listOf<String>())
     var idNotaAtual by mutableStateOf("")
+    private var criadorNotaAtual = ""
 
     var utilizadorAtualEmail by mutableStateOf(auth.currentUser?.email)
     var diasAvisoValidade by mutableIntStateOf(7)
@@ -484,7 +477,10 @@ class ArcaViewModel : ViewModel() {
     var erroIa by mutableStateOf<String?>(null)
 
     private var todosItens = listOf<ItemArca>()
-    private val listeners = mutableListOf<Pair<DatabaseReference, ValueEventListener>>()
+    private val listeners = mutableListOf<Pair<Query, ValueEventListener>>()
+    private val ouvintesMeus = mutableListOf<OuvinteMeus>()
+    private val ouvinteItens = OuvinteArtigos(rtdb, "itens_arca", "arcaId") { l -> todosItens = l.mapNotNull { it.getValue(ItemArca::class.java) }; recalcularItens() }
+    private val ouvinteCompras = OuvinteArtigos(rtdb, "itens_compra", "listaId") { l -> itensCompra = l.mapNotNull { it.getValue(ItemCompra::class.java) } }
 
     init {
         if (utilizadorAtualEmail != null) ouvirRealtimeDatabase()
@@ -531,29 +527,76 @@ class ArcaViewModel : ViewModel() {
         notaPartilhada = ""
         membrosNotaAtual = emptyList()
         idNotaAtual = ""
+        criadorNotaAtual = ""
     }
 
+    /** Apaga primeiro os dados e só depois o login: sem sessão, as regras já não deixam apagar nada. */
     fun apagarContaDefinitivamente(onResult: (Boolean) -> Unit) {
-        val user = auth.currentUser
-        user?.delete()?.addOnCompleteListener { task ->
-            if (task.isSuccessful) {
+        val user = auth.currentUser ?: return onResult(false)
+        val email = user.email ?: return onResult(false)
+        // O Firebase só apaga contas com sessão recente. Vê-se antes, para não ficar sem dados e com a conta.
+        val entrou = user.metadata?.lastSignInTimestamp ?: 0L
+        if (System.currentTimeMillis() - entrou > 4 * 60_000L) return onResult(false)
+        viewModelScope.launch {
+            try {
+                pararListeners()
+                apagarDadosDe(email)
+                user.delete().aguardar()
                 logout()
                 onResult(true)
-            } else {
+            } catch (_: Exception) {
+                if (auth.currentUser != null) ouvirRealtimeDatabase()
                 onResult(false)
             }
         }
     }
 
-    private fun ouvir(caminho: String, listener: ValueEventListener) {
-        val ref = rtdb.child(caminho)
-        ref.addValueEventListener(listener)
-        listeners.add(ref to listener)
+    private suspend fun apagarDadosDe(email: String) {
+        val eu = chaveEmail(email)
+        val apagar = mutableMapOf<String, Any?>()
+        suspend fun doMeuNo(no: String, artigos: String? = null, campo: String = "") {
+            for ((id, s) in lerMeus(rtdb, no, email)) {
+                val membros = s.child("membros").getValue(String::class.java) ?: ""
+                if (s.child("criador").getValue(String::class.java).equals(email, true)) {
+                    if (artigos != null) rtdb.child(artigos).orderByChild(campo).equalTo(id).get().aguardar().children.forEach { apagar["$artigos/${it.key}"] = null }
+                    apagar["$no/$id"] = null
+                    membrosDe(membros).map(::chaveEmail).filter { it.isNotEmpty() }.forEach { apagar["partilhas/$it/$no/$id"] = null }
+                } else {
+                    // é de outra pessoa: saio, o resto fica
+                    apagar["$no/$id/membros"] = membrosDe(membros).filterNot { it.equals(email, true) }.joinToString(",")
+                    if (eu.isNotEmpty()) apagar["partilhas/$eu/$no/$id"] = null
+                }
+            }
+        }
+        doMeuNo("arcas", "itens_arca", "arcaId")
+        doMeuNo("listas_compras", "itens_compra", "listaId")
+        doMeuNo("ementas_mensais")
+        doMeuNo("quadro_notas_isolado")
+        for ((no, campo) in listOf("emprestimos" to "criador", "desperdicios" to "utilizador"))
+            rtdb.child(no).orderByChild(campo).equalTo(email).get().aguardar().children.forEach { apagar["$no/${it.key}"] = null }
+        if (apagar.isNotEmpty()) rtdb.updateChildren(apagar).aguardar()
+    }
+
+    private fun ouvir(consulta: Query, aoMudar: (DataSnapshot) -> Unit) {
+        val l = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) = aoMudar(snapshot)
+            override fun onCancelled(error: DatabaseError) {}
+        }
+        consulta.addValueEventListener(l)
+        listeners.add(consulta to l)
+    }
+
+    private fun ouvirMeus(no: String, email: String, aoMudar: (Map<String, DataSnapshot>, Boolean) -> Unit) {
+        OuvinteMeus(rtdb, no, email, aoMudar).also { ouvintesMeus.add(it); it.iniciar() }
     }
 
     private fun pararListeners() {
         listeners.forEach { (ref, l) -> ref.removeEventListener(l) }
         listeners.clear()
+        ouvintesMeus.forEach { it.parar() }
+        ouvintesMeus.clear()
+        ouvinteItens.parar()
+        ouvinteCompras.parar()
     }
 
     private fun recalcularItens() {
@@ -567,115 +610,51 @@ class ArcaViewModel : ViewModel() {
         pararListeners()
         val meuEmail = utilizadorAtualEmail ?: return
 
-        ouvir("quadro_notas_isolado", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                var notaEncontrada = ""
-                var membrosLista = listOf<String>()
-                var encontradaId = ""
-
-                for (child in snapshot.children) {
-                    val criador = child.child("criador").getValue(String::class.java) ?: ""
-                    val membrosStr = child.child("membros").getValue(String::class.java) ?: ""
-                    val membrosList = membrosStr.split(",").map { it.trim() }.filter { it.isNotBlank() }
-
-                    if (criador == meuEmail || membrosList.contains(meuEmail)) {
-                        notaEncontrada = child.child("texto").getValue(String::class.java) ?: ""
-                        membrosLista = membrosList
-                        encontradaId = child.key ?: ""
-                        break
-                    }
-                }
-
-                if (encontradaId.isBlank()) {
-                    val novoId = "nota_${meuEmail.replace(".", "_")}"
-                    val dadosIniciais = mapOf("criador" to meuEmail, "membros" to meuEmail, "texto" to "")
-                    rtdb.child("quadro_notas_isolado").child(novoId).setValue(dadosIniciais)
-                    idNotaAtual = novoId
-                    notaPartilhada = ""
-                    membrosNotaAtual = listOf(meuEmail)
-                } else {
-                    idNotaAtual = encontradaId
-                    notaPartilhada = notaEncontrada
-                    membrosNotaAtual = membrosLista
-                }
+        ouvirMeus("quadro_notas_isolado", meuEmail) { notas, completo ->
+            val (id, nota) = notas.entries.firstOrNull()?.let { it.key to it.value } ?: (null to null)
+            if (id != null && nota != null) {
+                idNotaAtual = id
+                criadorNotaAtual = nota.child("criador").getValue(String::class.java) ?: meuEmail
+                notaPartilhada = nota.child("texto").getValue(String::class.java) ?: ""
+                membrosNotaAtual = membrosDe(nota.child("membros").getValue(String::class.java) ?: "")
+            } else if (completo) {
+                val novoId = "nota_${meuEmail.replace(".", "_")}"
+                idNotaAtual = novoId
+                criadorNotaAtual = meuEmail
+                notaPartilhada = ""
+                membrosNotaAtual = listOf(meuEmail)
+                rtdb.child("quadro_notas_isolado").child(novoId).setValue(mapOf("criador" to meuEmail, "membros" to meuEmail, "texto" to ""))
             }
-            override fun onCancelled(error: DatabaseError) {}
-        })
+        }
+        ouvirMeus("arcas", meuEmail) { l, _ ->
+            arcas = l.values.mapNotNull { it.getValue(Arca::class.java) }
+            if (arcaSelecionadaIndex >= getMinhasArcas().size) arcaSelecionadaIndex = 0
+            ouvinteItens.seguir(getMinhasArcas().map { it.id }.toSet())
+            recalcularItens()
+        }
+        ouvirMeus("listas_compras", meuEmail) { l, _ ->
+            listasCompras = l.values.mapNotNull { it.getValue(ListaCompras::class.java) }
+            ouvinteCompras.seguir(getMinhasListas().map { it.id }.toSet())
+        }
+        ouvirMeus("ementas_mensais", meuEmail) { l, _ -> ementasMensais = l.values.mapNotNull { it.getValue(EmentaMensal::class.java) } }
+        ouvir(rtdb.child("desperdicios").orderByChild("utilizador").equalTo(meuEmail)) { s -> desperdicios = s.children.mapNotNull { it.getValue(RegistoDesperdicio::class.java) } }
+        ouvir(rtdb.child("emprestimos").orderByChild("criador").equalTo(meuEmail)) { s -> emprestimos = s.children.mapNotNull { it.getValue(Emprestimo::class.java) } }
+        // preços por loja, sem nada que identifique quem os registou
+        ouvir(rtdb.child("historico_precos")) { s -> historicoPrecos = s.children.mapNotNull { it.getValue(HistoricoPreco::class.java) } }
+    }
 
-        ouvir("arcas", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<Arca>()
-                for (child in snapshot.children) { child.getValue(Arca::class.java)?.let { lista.add(it) } }
-                arcas = lista
-                if (arcaSelecionadaIndex >= getMinhasArcas().size) arcaSelecionadaIndex = 0
-                recalcularItens()
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
+    /** Dá (ou tira) a uma pessoa o acesso a um espaço, lista, ementa ou nota. */
+    private fun indexarPartilha(email: String, no: String, id: String, dar: Boolean) {
+        val k = chaveEmail(email)
+        if (k.isNotEmpty() && id.isNotBlank()) rtdb.child("partilhas").child(k).child(no).child(id).setValue(if (dar) true else null)
+    }
 
-        ouvir("itens_arca", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<ItemArca>()
-                for (child in snapshot.children) { child.getValue(ItemArca::class.java)?.let { lista.add(it) } }
-                todosItens = lista
-                recalcularItens()
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
-
-        ouvir("listas_compras", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<ListaCompras>()
-                for (child in snapshot.children) { child.getValue(ListaCompras::class.java)?.let { lista.add(it) } }
-                listasCompras = lista
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
-
-        ouvir("itens_compra", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<ItemCompra>()
-                for (child in snapshot.children) { child.getValue(ItemCompra::class.java)?.let { lista.add(it) } }
-                itensCompra = lista
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
-
-        ouvir("desperdicios", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<RegistoDesperdicio>()
-                for (child in snapshot.children) { child.getValue(RegistoDesperdicio::class.java)?.let { if (it.utilizador == meuEmail) lista.add(it) } }
-                desperdicios = lista
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
-
-        ouvir("ementas_mensais", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<EmentaMensal>()
-                for (child in snapshot.children) { child.getValue(EmentaMensal::class.java)?.let { lista.add(it) } }
-                ementasMensais = lista
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
-
-        ouvir("emprestimos", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<Emprestimo>()
-                for (child in snapshot.children) { child.getValue(Emprestimo::class.java)?.let { lista.add(it) } }
-                emprestimos = lista
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
-
-        ouvir("historico_precos", object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val lista = mutableListOf<HistoricoPreco>()
-                for (child in snapshot.children) { child.getValue(HistoricoPreco::class.java)?.let { lista.add(it) } }
-                historicoPrecos = lista
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
+    /** Apaga um espaço ou lista com os artigos e as partilhas, tudo de uma vez. */
+    private fun apagarComArtigos(no: String, id: String, membros: String, caminhosArtigos: List<String>) {
+        val apagar = mutableMapOf<String, Any?>("$no/$id" to null)
+        caminhosArtigos.forEach { apagar[it] = null }
+        membrosDe(membros).map(::chaveEmail).filter { it.isNotEmpty() }.forEach { apagar["partilhas/$it/$no/$id"] = null }
+        rtdb.updateChildren(apagar)
     }
 
     fun deitarFora(item: ItemArca) {
@@ -718,7 +697,7 @@ class ArcaViewModel : ViewModel() {
         membrosAtuais.add(meuEmail)
 
         val dadosNota = mapOf(
-            "criador" to meuEmail,
+            "criador" to criadorNotaAtual.ifBlank { meuEmail },
             "membros" to membrosAtuais.joinToString(","),
             "texto" to novoTexto
         )
@@ -740,11 +719,12 @@ class ArcaViewModel : ViewModel() {
         membrosAtuais.add(emailConvidado.trim().lowercase())
 
         val dadosNota = mapOf(
-            "criador" to meuEmail,
+            "criador" to criadorNotaAtual.ifBlank { meuEmail },
             "membros" to membrosAtuais.joinToString(","),
             "texto" to notaPartilhada
         )
         rtdb.child("quadro_notas_isolado").child(targetId).setValue(dadosNota)
+        indexarPartilha(emailConvidado, "quadro_notas_isolado", targetId, true)
     }
 
     fun removerMembroNota(emailParaRemover: String) {
@@ -755,32 +735,27 @@ class ArcaViewModel : ViewModel() {
         if (!membrosAtuais.contains(meuEmail)) membrosAtuais.add(meuEmail)
 
         val dadosNota = mapOf(
-            "criador" to meuEmail,
+            "criador" to criadorNotaAtual.ifBlank { meuEmail },
             "membros" to membrosAtuais.joinToString(","),
             "texto" to notaPartilhada
         )
+        indexarPartilha(emailParaRemover, "quadro_notas_isolado", targetId, false)
         rtdb.child("quadro_notas_isolado").child(targetId).setValue(dadosNota)
     }
 
     fun getMinhasArcas(): List<Arca> {
         val meuEmail = utilizadorAtualEmail ?: return emptyList()
-        return arcas.filter { arca ->
-            arca.criador == meuEmail || arca.membros.split(",").map { it.trim() }.contains(meuEmail)
-        }
+        return arcas.filter { temAcesso(it.criador, it.membros, meuEmail) }
     }
 
     fun getMinhasListas(): List<ListaCompras> {
         val meuEmail = utilizadorAtualEmail ?: return emptyList()
-        return listasCompras.filter { lista ->
-            lista.criador == meuEmail || lista.membros.split(",").map { it.trim() }.contains(meuEmail)
-        }
+        return listasCompras.filter { temAcesso(it.criador, it.membros, meuEmail) }
     }
 
     fun getMinhasEmentas(): List<EmentaMensal> {
         val meuEmail = utilizadorAtualEmail ?: return emptyList()
-        return ementasMensais.filter { ementa ->
-            ementa.criador == meuEmail || ementa.membros.split(",").map { it.trim() }.contains(meuEmail)
-        }
+        return ementasMensais.filter { temAcesso(it.criador, it.membros, meuEmail) }
     }
 
     fun getMeusEmprestimos(): List<Emprestimo> {
@@ -789,7 +764,7 @@ class ArcaViewModel : ViewModel() {
     }
 
     fun guardarArca(arca: Arca, onResult: (Boolean) -> Unit) {
-        val arcaFinal = arca.copy(criador = utilizadorAtualEmail ?: "")
+        val arcaFinal = arca.copy(criador = arca.criador.ifBlank { utilizadorAtualEmail ?: "" })
         rtdb.child("arcas").child(arcaFinal.id).setValue(arcaFinal).addOnCompleteListener { onResult(it.isSuccessful) }
     }
 
@@ -797,12 +772,14 @@ class ArcaViewModel : ViewModel() {
         val membrosAtuais = arca.membros.split(",").map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
         emailConvidado.trim().lowercase().let { e -> if (e.isNotBlank() && !membrosAtuais.contains(e)) membrosAtuais.add(e) }
         rtdb.child("arcas").child(arca.id).child("membros").setValue(membrosAtuais.joinToString(","))
+        indexarPartilha(emailConvidado, "arcas", arca.id, true)
     }
 
     fun partilharLista(lista: ListaCompras, emailConvidado: String) {
         val membrosAtuais = lista.membros.split(",").map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
         emailConvidado.trim().lowercase().let { e -> if (e.isNotBlank() && !membrosAtuais.contains(e)) membrosAtuais.add(e) }
         rtdb.child("listas_compras").child(lista.id).child("membros").setValue(membrosAtuais.joinToString(","))
+        indexarPartilha(emailConvidado, "listas_compras", lista.id, true)
     }
 
     fun partilharEmentaIndividual(ementa: EmentaMensal, emailConvidado: String) {
@@ -811,29 +788,28 @@ class ArcaViewModel : ViewModel() {
         if (emailNorm.isNotBlank() && !membrosEmenta.contains(emailNorm)) membrosEmenta.add(emailNorm)
         val novosMembros = membrosEmenta.joinToString(",")
         rtdb.child("ementas_mensais").child(ementa.id).child("membros").setValue(novosMembros)
+        indexarPartilha(emailNorm, "ementas_mensais", ementa.id, true)
     }
 
     fun apagarOuSairArca(arca: Arca) {
         val meuEmail = utilizadorAtualEmail ?: return
         if (arca.criador == meuEmail) {
-            rtdb.child("arcas").child(arca.id).removeValue()
-            todosItens.filter { it.arcaId == arca.id }.forEach { rtdb.child("itens_arca").child(it.id).removeValue() }
+            apagarComArtigos("arcas", arca.id, arca.membros, todosItens.filter { it.arcaId == arca.id }.map { "itens_arca/${it.id}" })
         } else {
-            val membrosAtuais = arca.membros.split(",").map { it.trim() }.toMutableList()
-            membrosAtuais.remove(meuEmail)
-            rtdb.child("arcas").child(arca.id).child("membros").setValue(membrosAtuais.joinToString(","))
+            val restantes = membrosDe(arca.membros).filterNot { it.equals(meuEmail, true) }
+            rtdb.child("arcas").child(arca.id).child("membros").setValue(restantes.joinToString(","))
+            indexarPartilha(meuEmail, "arcas", arca.id, false)
         }
     }
 
     fun apagarOuSairLista(lista: ListaCompras) {
         val meuEmail = utilizadorAtualEmail ?: return
         if (lista.criador == meuEmail) {
-            rtdb.child("listas_compras").child(lista.id).removeValue()
-            itensCompra.filter { it.listaId == lista.id }.forEach { rtdb.child("itens_compra").child(it.id).removeValue() }
+            apagarComArtigos("listas_compras", lista.id, lista.membros, itensCompra.filter { it.listaId == lista.id }.map { "itens_compra/${it.id}" })
         } else {
-            val membrosAtuais = lista.membros.split(",").map { it.trim() }.toMutableList()
-            membrosAtuais.remove(meuEmail)
-            rtdb.child("listas_compras").child(lista.id).child("membros").setValue(membrosAtuais.joinToString(","))
+            val restantes = membrosDe(lista.membros).filterNot { it.equals(meuEmail, true) }
+            rtdb.child("listas_compras").child(lista.id).child("membros").setValue(restantes.joinToString(","))
+            indexarPartilha(meuEmail, "listas_compras", lista.id, false)
         }
     }
 
@@ -877,10 +853,17 @@ class ArcaViewModel : ViewModel() {
     fun apagarCompra(item: ItemCompra) { rtdb.child("itens_compra").child(item.id).removeValue() }
 
     fun guardarEmentaMensal(ementa: EmentaMensal) {
-        val ementaFinal = ementa.copy(criador = utilizadorAtualEmail ?: "")
+        val ementaFinal = ementa.copy(criador = ementa.criador.ifBlank { utilizadorAtualEmail ?: "" })
         rtdb.child("ementas_mensais").child(ementaFinal.id).setValue(ementaFinal)
     }
-    fun apagarEmentaMensal(ementa: EmentaMensal) { rtdb.child("ementas_mensais").child(ementa.id).removeValue() }
+    fun apagarEmentaMensal(ementa: EmentaMensal) {
+        val meuEmail = utilizadorAtualEmail ?: return
+        if (ementa.criador.equals(meuEmail, true)) apagarComArtigos("ementas_mensais", ementa.id, ementa.membros, emptyList())
+        else {
+            rtdb.child("ementas_mensais").child(ementa.id).child("membros").setValue(membrosDe(ementa.membros).filterNot { it.equals(meuEmail, true) }.joinToString(","))
+            indexarPartilha(meuEmail, "ementas_mensais", ementa.id, false)
+        }
+    }
 
     fun adicionarEmprestimo(oQue: String, aQuem: String) {
         val emp = Emprestimo(oQue = oQue, aQuem = aQuem, criador = utilizadorAtualEmail ?: "")
@@ -1088,11 +1071,6 @@ fun mostrarNotificacaoValidade(context: Context, aExpirar: List<ItemArca>, limit
     return true
 }
 
-private suspend fun <T> Task<T>.aguardar(): T = suspendCancellableCoroutine { cont ->
-    addOnSuccessListener { cont.resume(it) }
-    addOnFailureListener { cont.resumeWithException(it) }
-}
-
 class ValidadeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val email = FirebaseAuth.getInstance().currentUser?.email ?: return Result.success()
@@ -1104,16 +1082,13 @@ class ValidadeWorker(context: Context, params: WorkerParameters) : CoroutineWork
             try { FirebaseDatabase.getInstance(RTDB_URL).setPersistenceEnabled(true) } catch (_: Exception) { }
             val db = FirebaseDatabase.getInstance(RTDB_URL).reference
 
-            val meusIds = db.child("arcas").get().aguardar().children
-                .mapNotNull { it.getValue(Arca::class.java) }
-                .filter { arca -> arca.criador == email || arca.membros.split(",").map { it.trim() }.contains(email) }
-                .map { it.id }.toSet()
+            val meusIds = lerMeus(db, "arcas", email).keys
             if (meusIds.isEmpty()) return Result.success()
 
             val limiteDias = prefs.getInt("dias_aviso", 7)
-            val aExpirar = db.child("itens_arca").get().aguardar().children
+            val aExpirar = meusIds.flatMap { id -> db.child("itens_arca").orderByChild("arcaId").equalTo(id).get().aguardar().children }
                 .mapNotNull { it.getValue(ItemArca::class.java) }
-                .filter { it.arcaId in meusIds && it.dataValidade != null && diasAte(it.dataValidade) in 0..limiteDias }
+                .filter { it.dataValidade != null && diasAte(it.dataValidade) in 0..limiteDias }
 
             if (aExpirar.isNotEmpty() && mostrarNotificacaoValidade(applicationContext, aExpirar, limiteDias)) {
                 prefs.edit().putString("ultima_notificacao", hojeStr).apply()
@@ -3359,11 +3334,11 @@ fun EcraConfiguracoes(viewModel: ArcaViewModel) {
             AlertDialog(
                 onDismissRequest = { mostrarConfirmacaoApagarConta = false }, containerColor = SurfaceDark,
                 title = { Text("Apagar Conta", color = ErrorColor, fontWeight = FontWeight.Bold) },
-                text = { Text("Isto irá apagar permanentemente o teu acesso e os dados que criaste (a menos que tenhas partilhado arcas com alguém). Confirma a eliminação?", color = TextPrimary) },
+                text = { Text("Isto apaga para sempre a tua conta e tudo o que criaste: espaços, artigos, listas, ementas, notas e gastos, também para quem os partilhava contigo. Dos espaços de outras pessoas, só sais.", color = TextPrimary) },
                 confirmButton = {
                     Button(onClick = {
                         viewModel.apagarContaDefinitivamente { sucesso ->
-                            if (!sucesso) Toast.makeText(contextoApp, "Erro. Tenta fazer logout e login de novo.", Toast.LENGTH_LONG).show()
+                            if (!sucesso) Toast.makeText(contextoApp, "Por segurança, termina a sessão, volta a entrar e apaga a conta logo a seguir. Nada foi apagado.", Toast.LENGTH_LONG).show()
                         }
                         mostrarConfirmacaoApagarConta = false
                     }, colors = ButtonDefaults.buttonColors(containerColor = ErrorColor)) { Text("Apagar para sempre", color = Color.White) }
