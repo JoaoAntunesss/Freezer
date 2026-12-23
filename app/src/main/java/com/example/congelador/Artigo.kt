@@ -65,10 +65,10 @@ fun lerPeso(texto: String, unidadeEscolhida: String): Pair<Float?, String> {
     val t = texto.lowercase(Locale.ROOT).replace(",", ".").trim()
     val v = Regex("""\d+(?:\.\d+)?""").find(t)?.value?.toFloatOrNull() ?: return null to unidadeEscolhida
     return when {
-        Regex("""\bkg\b|quilo""").containsMatchIn(t) -> v * 1000f to "g"
-        Regex("""\bml\b""").containsMatchIn(t) -> v to "ml"
-        Regex("""\bl\b|litro""").containsMatchIn(t) -> v * 1000f to "ml"
-        Regex("""\bg\b|grama""").containsMatchIn(t) -> v to "g"
+        Regex("""(?<![a-z])kg\b|quilo""").containsMatchIn(t) -> v * 1000f to "g"
+        Regex("""(?<![a-z])ml\b""").containsMatchIn(t) -> v to "ml"
+        Regex("""(?<![a-z])l\b|litro""").containsMatchIn(t) -> v * 1000f to "ml"
+        Regex("""(?<![a-z])g\b|grama""").containsMatchIn(t) -> v to "g"
         else -> v to unidadeEscolhida
     }
 }

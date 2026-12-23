@@ -1,0 +1,105 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "arcas": {
+      ".indexOn": [
+        "criador"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'criador' && query.equalTo === auth.token.email",
+      "$id": {
+        ".read": "auth != null && auth.token.email_verified === true && data.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))",
+        ".write": "auth != null && auth.token.email_verified === true && ((!data.exists() && newData.child('criador').val() === auth.token.email) || (data.exists() && newData.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ','))) && newData.child('criador').val() === data.child('criador').val()) || (data.exists() && !newData.exists() && data.child('criador').val() === auth.token.email))"
+      }
+    },
+    "listas_compras": {
+      ".indexOn": [
+        "criador"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'criador' && query.equalTo === auth.token.email",
+      "$id": {
+        ".read": "auth != null && auth.token.email_verified === true && data.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))",
+        ".write": "auth != null && auth.token.email_verified === true && ((!data.exists() && newData.child('criador').val() === auth.token.email) || (data.exists() && newData.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ','))) && newData.child('criador').val() === data.child('criador').val()) || (data.exists() && !newData.exists() && data.child('criador').val() === auth.token.email))"
+      }
+    },
+    "ementas_mensais": {
+      ".indexOn": [
+        "criador"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'criador' && query.equalTo === auth.token.email",
+      "$id": {
+        ".read": "auth != null && auth.token.email_verified === true && data.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))",
+        ".write": "auth != null && auth.token.email_verified === true && ((!data.exists() && newData.child('criador').val() === auth.token.email) || (data.exists() && newData.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ','))) && newData.child('criador').val() === data.child('criador').val()) || (data.exists() && !newData.exists() && data.child('criador').val() === auth.token.email))"
+      }
+    },
+    "quadro_notas_isolado": {
+      ".indexOn": [
+        "criador"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'criador' && query.equalTo === auth.token.email",
+      "$id": {
+        ".read": "auth != null && auth.token.email_verified === true && data.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))",
+        ".write": "auth != null && auth.token.email_verified === true && ((!data.exists() && newData.child('criador').val() === auth.token.email) || (data.exists() && newData.exists() && (data.child('criador').val() === auth.token.email || (data.child('membros').isString() && (',' + data.child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ','))) && newData.child('criador').val() === data.child('criador').val()) || (data.exists() && !newData.exists() && data.child('criador').val() === auth.token.email))"
+      }
+    },
+    "itens_arca": {
+      ".indexOn": [
+        "arcaId"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'arcaId' && query.equalTo.length > 0 && (root.child('arcas').child(query.equalTo).child('criador').val() === auth.token.email || (root.child('arcas').child(query.equalTo).child('membros').isString() && (',' + root.child('arcas').child(query.equalTo).child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))",
+      "$id": {
+        ".write": "auth != null && auth.token.email_verified === true && (data.exists() || newData.exists()) && (!data.exists() || (root.child('arcas').child(data.child('arcaId').val()).child('criador').val() === auth.token.email || (root.child('arcas').child(data.child('arcaId').val()).child('membros').isString() && (',' + root.child('arcas').child(data.child('arcaId').val()).child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))) && (!newData.exists() || (newData.child('arcaId').isString() && (root.child('arcas').child(newData.child('arcaId').val()).child('criador').val() === auth.token.email || (root.child('arcas').child(newData.child('arcaId').val()).child('membros').isString() && (',' + root.child('arcas').child(newData.child('arcaId').val()).child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))))"
+      }
+    },
+    "itens_compra": {
+      ".indexOn": [
+        "listaId"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'listaId' && query.equalTo.length > 0 && (root.child('listas_compras').child(query.equalTo).child('criador').val() === auth.token.email || (root.child('listas_compras').child(query.equalTo).child('membros').isString() && (',' + root.child('listas_compras').child(query.equalTo).child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))",
+      "$id": {
+        ".write": "auth != null && auth.token.email_verified === true && (data.exists() || newData.exists()) && (!data.exists() || (root.child('listas_compras').child(data.child('listaId').val()).child('criador').val() === auth.token.email || (root.child('listas_compras').child(data.child('listaId').val()).child('membros').isString() && (',' + root.child('listas_compras').child(data.child('listaId').val()).child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))) && (!newData.exists() || (newData.child('listaId').isString() && (root.child('listas_compras').child(newData.child('listaId').val()).child('criador').val() === auth.token.email || (root.child('listas_compras').child(newData.child('listaId').val()).child('membros').isString() && (',' + root.child('listas_compras').child(newData.child('listaId').val()).child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ',')))))"
+      }
+    },
+    "emprestimos": {
+      ".indexOn": [
+        "criador"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'criador' && query.equalTo === auth.token.email",
+      "$id": {
+        ".write": "auth != null && auth.token.email_verified === true && (!data.exists() || data.child('criador').val() === auth.token.email) && (!newData.exists() || newData.child('criador').val() === auth.token.email)"
+      }
+    },
+    "desperdicios": {
+      ".indexOn": [
+        "utilizador"
+      ],
+      ".read": "auth != null && auth.token.email_verified === true && query.orderByChild === 'utilizador' && query.equalTo === auth.token.email",
+      "$id": {
+        ".write": "auth != null && auth.token.email_verified === true && (!data.exists() || data.child('utilizador').val() === auth.token.email) && (!newData.exists() || newData.child('utilizador').val() === auth.token.email)"
+      }
+    },
+    "historico_precos": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null && auth.token.email_verified === true",
+        ".validate": "newData.hasChildren(['nomeProduto', 'preco', 'loja']) && newData.child('nomeProduto').val().length <= 120 && newData.child('loja').val().length <= 80 && newData.child('preco').isNumber()"
+      }
+    },
+    "partilhas": {
+      "$pessoa": {
+        ".read": "auth != null && auth.token.email_verified === true && $pessoa === auth.token.email.toLowerCase().replace('.', ',')",
+        "$no": {
+          ".validate": "$no === 'arcas' || $no === 'listas_compras' || $no === 'ementas_mensais' || $no === 'quadro_notas_isolado'",
+          "$id": {
+            ".write": "auth != null && auth.token.email_verified === true && ((!newData.exists() && $pessoa === auth.token.email.toLowerCase().replace('.', ',')) || (root.child($no).child($id).child('criador').val() === auth.token.email || (root.child($no).child($id).child('membros').isString() && (',' + root.child($no).child($id).child('membros').val().toLowerCase().replace(' ', '') + ',').contains(',' + auth.token.email.toLowerCase() + ','))))",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    },
+    "$outro": {
+      ".read": "auth != null && $outro.beginsWith('kaizen_')",
+      ".write": "auth != null && $outro.beginsWith('kaizen_')"
+    }
+  }
+}
