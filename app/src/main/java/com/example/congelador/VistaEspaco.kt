@@ -83,6 +83,8 @@ private fun Embalagem(categoria: String, modifier: Modifier = Modifier) {
 
 private val Tinta = Color(0xFF0F172A)
 
+private fun textoCurto(dias: Int): String = when { dias < 0 -> "Expirado"; dias == 0 -> "Hoje"; dias == 1 -> "Amanhã"; else -> "$dias dias" }
+
 /** Um produto na sua categoria. */
 @Composable
 private fun Produto(item: ItemArca, diasAviso: Int, modifier: Modifier = Modifier) {
@@ -100,7 +102,7 @@ private fun Produto(item: ItemArca, diasAviso: Int, modifier: Modifier = Modifie
         }
         Text(item.nome, color = TextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
         // O estado vai por texto e por cor, não só por cor
-        if (dias != null && dias <= diasAviso) Text(textoValidade(dias), color = if (dias < 0) ErrorColor else WarnColor, fontWeight = FontWeight.SemiBold,
+        if (dias != null && dias <= diasAviso) Text(textoCurto(dias), color = if (dias < 0) ErrorColor else WarnColor, fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
