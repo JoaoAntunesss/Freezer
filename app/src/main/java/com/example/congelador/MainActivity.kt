@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -1299,6 +1300,39 @@ fun EcraLogin(viewModel: ArcaViewModel) {
     }
 }
 
+/** Ação da barra de cima, com o nome por baixo do ícone para se perceber sem ter de experimentar. */
+@Composable
+private fun AcaoTopo(nome: String, icone: androidx.compose.ui.graphics.vector.ImageVector, avisos: Int, onClick: () -> Unit) {
+    val tamanho = with(androidx.compose.ui.platform.LocalDensity.current) { 11.dp.toSp() }
+    Column(
+        modifier = Modifier.size(68.dp, 52.dp).clip(RoundedCornerShape(14.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        if (avisos > 0) BadgedBox(badge = { Badge(containerColor = ErrorColor) { Text("$avisos", color = BgDark) } }) { Icon(icone, contentDescription = null, tint = AccentStart, modifier = Modifier.size(22.dp)) }
+        else Icon(icone, contentDescription = null, tint = AccentStart, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(nome, color = TextSecondary, fontSize = tamanho, lineHeight = tamanho, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Separador da barra de baixo. O nome tem tamanho fixo para caber sempre inteiro, mesmo com a letra do telemóvel grande. */
+@Composable
+private fun RowScope.BotaoBarra(nome: String, icone: androidx.compose.ui.graphics.vector.ImageVector, ativo: Boolean, avisos: Int = 0, onClick: () -> Unit) {
+    val cor = if (ativo) AccentStart else TextSecondary
+    val tamanho = with(androidx.compose.ui.platform.LocalDensity.current) { 11.5.dp.toSp() }
+    Column(
+        modifier = Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(14.dp)).selectable(selected = ativo, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        Box(modifier = Modifier.size(52.dp, 30.dp).clip(RoundedCornerShape(15.dp)).background(if (ativo) AccentStart.copy(alpha = 0.16f) else Color.Transparent), contentAlignment = Alignment.Center) {
+            if (avisos > 0) BadgedBox(badge = { Badge(containerColor = ErrorColor) { Text("$avisos", color = BgDark) } }) { Icon(icone, contentDescription = null, tint = cor, modifier = Modifier.size(23.dp)) }
+            else Icon(icone, contentDescription = null, tint = cor, modifier = Modifier.size(23.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(nome, color = if (ativo) TextPrimary else cor, fontSize = tamanho, lineHeight = tamanho, maxLines = 1, softWrap = false, fontWeight = if (ativo) FontWeight.SemiBold else FontWeight.Medium)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavegacao(viewModel: ArcaViewModel) {
@@ -1367,14 +1401,9 @@ fun AppNavegacao(viewModel: ArcaViewModel) {
     val itensAExpirar = viewModel.listaItens.count { it.dataValidade != null && diasAte(it.dataValidade) <= viewModel.diasAvisoValidade }
     val marmitasPendentes = viewModel.getMeusEmprestimos().count { !it.devolvido }
 
-    val navCores = NavigationBarItemDefaults.colors(
-        selectedIconColor = AccentStart, selectedTextColor = AccentStart,
-        unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary,
-        indicatorColor = AccentStart.copy(alpha = 0.16f)
-    )
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AcUnit, contentDescription = null, tint = AccentStart, modifier = Modifier.size(20.dp))
@@ -1383,44 +1412,20 @@ fun AppNavegacao(viewModel: ArcaViewModel) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { mostrarQuadroNotas = true }) {
-                        Icon(imageVector = Icons.Default.StickyNote2, contentDescription = "Notas", tint = AccentStart)
-                    }
-                    IconButton(onClick = { mostrarEmprestimos = true }) {
-                        if (marmitasPendentes > 0) {
-                            BadgedBox(badge = { Badge(containerColor = ErrorColor) { Text(marmitasPendentes.toString(), color = TextPrimary) } }) {
-                                Icon(imageVector = Icons.Default.TakeoutDining, contentDescription = "Marmitas", tint = AccentStart)
-                            }
-                        } else {
-                            Icon(imageVector = Icons.Default.TakeoutDining, contentDescription = "Marmitas", tint = AccentStart)
-                        }
-                    }
+                    AcaoTopo("Notas", Icons.AutoMirrored.Filled.StickyNote2, 0) { mostrarQuadroNotas = true }
+                    AcaoTopo("Marmitas", Icons.Default.TakeoutDining, marmitasPendentes) { mostrarEmprestimos = true }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         },
         bottomBar = {
             if (!rotaAtual.startsWith("detalhe_lista")) {
-                NavigationBar(containerColor = SurfaceDark, tonalElevation = 0.dp, modifier = Modifier.border(1.dp, GlassBorder)) {
-                    NavigationBarItem(
-                        icon = {
-                            if (itensAExpirar > 0) {
-                                BadgedBox(badge = { Badge(containerColor = ErrorColor) { Text(itensAExpirar.toString(), color = TextPrimary) } }) {
-                                    Icon(imageVector = Icons.Default.Kitchen, contentDescription = "Stock")
-                                }
-                            } else {
-                                Icon(imageVector = Icons.Default.Kitchen, contentDescription = "Stock")
-                            }
-                        },
-                        label = { Text("Stock") },
-                        selected = rotaAtual == "equipamentos",
-                        onClick = { irPara("equipamentos") },
-                        colors = navCores
-                    )
-                    NavigationBarItem(icon = { Icon(imageVector = Icons.Default.CalendarMonth, contentDescription = "Ementas") }, label = { Text("Ementas") }, selected = rotaAtual == "ementas", onClick = { irPara("ementas") }, colors = navCores)
-                    NavigationBarItem(icon = { Icon(imageVector = Icons.Default.ShoppingCart, contentDescription = "Compras") }, label = { Text("Compras") }, selected = rotaAtual == "compras", onClick = { irPara("compras") }, colors = navCores)
-                    NavigationBarItem(icon = { Icon(imageVector = Icons.Default.PieChart, contentDescription = "Gastos") }, label = { Text("Gastos") }, selected = rotaAtual == "gastos", onClick = { irPara("gastos") }, colors = navCores)
-                    NavigationBarItem(icon = { Icon(imageVector = Icons.Default.Settings, contentDescription = "Configs") }, label = { Text("Definições") }, selected = rotaAtual == "configs", onClick = { irPara("configs") }, colors = navCores)
+                Row(modifier = Modifier.fillMaxWidth().background(SurfaceDark).navigationBarsPadding().padding(horizontal = 4.dp)) {
+                    BotaoBarra("Stock", Icons.Default.Kitchen, rotaAtual == "equipamentos", itensAExpirar) { irPara("equipamentos") }
+                    BotaoBarra("Ementas", Icons.Default.CalendarMonth, rotaAtual == "ementas") { irPara("ementas") }
+                    BotaoBarra("Compras", Icons.Default.ShoppingCart, rotaAtual == "compras") { irPara("compras") }
+                    BotaoBarra("Gastos", Icons.Default.PieChart, rotaAtual == "gastos") { irPara("gastos") }
+                    BotaoBarra("Definições", Icons.Default.Settings, rotaAtual == "configs") { irPara("configs") }
                 }
             }
         },
@@ -1726,7 +1731,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(arcaAtual?.nome ?: "Os meus espaços", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(if (minhasArcas.size == 1) minhasArcas[0].nome else "Os meus espaços", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 FilledTonalButton(onClick = { mostrarCriarEquipamento = true }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = AccentStart.copy(alpha = 0.16f), contentColor = AccentStart)) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -2262,7 +2267,7 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
             Button(onClick = { mostrarDialogo = true }, colors = ButtonDefaults.buttonColors(containerColor = AccentStart, contentColor = BgDark)) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("NOVA", fontWeight = FontWeight.Bold)
+                Text("Nova", fontWeight = FontWeight.Bold)
             }
         }
         Spacer(modifier = Modifier.height(8.dp))

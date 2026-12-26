@@ -47,7 +47,7 @@ internal fun PainelEspaco(arca: Arca, itens: List<ItemArca>, volume: Float, ocup
     Column(Modifier.fillMaxWidth()) {
         Box(
             Modifier.fillMaxWidth().drawBehind {
-                drawRect(Brush.radialGradient(listOf(AccentStart.copy(alpha = 0.20f), Color.Transparent), Offset(size.width / 2, size.height * 0.5f), size.width * 0.58f))
+                drawRect(Brush.radialGradient(listOf(AccentStart.copy(alpha = 0.24f), Color.Transparent), Offset(size.width / 2, size.height * 0.5f), size.height * 0.5f))
             },
             contentAlignment = Alignment.Center
         ) {
@@ -67,7 +67,7 @@ internal fun PainelEspaco(arca: Arca, itens: List<ItemArca>, volume: Float, ocup
             Numero("${itens.sumOf { it.quantidade }}", "unidades", TextPrimary, Modifier.weight(1f))
             Numero("${itens.size}", if (itens.size == 1) "artigo" else "artigos", TextPrimary, Modifier.weight(1f))
             if (passou > 0) Numero("$passou", "fora do prazo", ErrorColor, Modifier.weight(1.25f))
-            Numero("$acabar", "a acabar", if (acabar > 0) WarnColor else TextPrimary, Modifier.weight(1f))
+            Numero("$acabar", "a expirar", if (acabar > 0) WarnColor else TextPrimary, Modifier.weight(1f))
         }
     }
 }
