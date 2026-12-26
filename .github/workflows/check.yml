@@ -1,9 +1,9 @@
-name: Verificar compilação (ramos, sem publicar)
+name: Capturas
 on:
   push:
-    branches-ignore: [main]
+    branches: [capturas]
 permissions:
-  contents: read
+  contents: write
 jobs:
   compilar:
     runs-on: ubuntu-latest
@@ -21,4 +21,11 @@ jobs:
       - name: Compilar e correr os testes
         run: |
           sed -i 's/\r$//' gradlew && chmod +x gradlew
-          ./gradlew assembleDebug testDebugUnitTest --no-daemon --stacktrace
+          ./gradlew testDebugUnitTest --no-daemon --continue > saida.txt 2>&1 || true
+      - name: Guardar no ramo de imagens
+        if: always()
+        run: |
+          mkdir -p /tmp/o && cp -r app/build/capturas/. /tmp/o/ 2>/dev/null || true
+          (grep -nE "^e: |FAILED|Exception|BUILD|Caused by|What went|at com.example" saida.txt | head -150; echo ----; tail -40 saida.txt) > /tmp/o/saida.txt
+          cd /tmp/o && git init -q -b capturas-imagens && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm capturas
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" capturas-imagens
