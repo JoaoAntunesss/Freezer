@@ -1,0 +1,42 @@
+75:BUILD SUCCESSFUL in 53s
+----
+> Task :app:mergeDebugResources
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/Freezer/Freezer/app/src/main/java/com/example/congelador/MainActivity.kt:391:17 'fun setRemoteAdapter(p0: Int, p1: Intent!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Freezer/Freezer/app/src/main/java/com/example/congelador/MainActivity.kt:402:30 'fun notifyAppWidgetViewDataChanged(p0: IntArray!, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Freezer/Freezer/app/src/main/java/com/example/congelador/MainActivity.kt:1550:36 'val Icons.Filled.StickyNote2: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.StickyNote2.
+
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/home/runner/.gradle/caches/modules-2/files-2.1/org.conscrypt/conscrypt-openjdk-uber/2.5.2/d858f142ea189c62771c505a6548d8606ac098fe/conscrypt-openjdk-uber-2.5.2.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+
+> Task :app:testDebugUnitTest
+
+CapturasTest > pequeno STANDARD_ERROR
+    Intent = Intent { act=android.appwidget.action.APPWIDGET_UPDATE cmp=com.example.congelador/.QuadroNotasWidget }; Matching wrappers: [Wrapper[receiver=[com.example.congelador.QuadroNotasWidget@305edc4c], context=[android.app.ContextImpl@2aab3d7f], intentFilter=[android.content.IntentFilter@24b1fb9b]], Wrapper[receiver=[com.example.congelador.ListaComprasWidget@1a6097bf], context=[android.app.ContextImpl@2aab3d7f], intentFilter=[android.content.IntentFilter@5c1a8403]]]
+    Intent = Intent { act=android.appwidget.action.APPWIDGET_UPDATE cmp=com.example.congelador/.ListaComprasWidget }; Matching wrappers: [Wrapper[receiver=[com.example.congelador.QuadroNotasWidget@305edc4c], context=[android.app.ContextImpl@2aab3d7f], intentFilter=[android.content.IntentFilter@24b1fb9b]], Wrapper[receiver=[com.example.congelador.ListaComprasWidget@1a6097bf], context=[android.app.ContextImpl@2aab3d7f], intentFilter=[android.content.IntentFilter@5c1a8403]]]
+
+CapturasTest > cheio STANDARD_ERROR
+    Intent = Intent { act=android.appwidget.action.APPWIDGET_UPDATE cmp=com.example.congelador/.QuadroNotasWidget }; Matching wrappers: [Wrapper[receiver=[com.example.congelador.QuadroNotasWidget@5a91b805], context=[android.app.ContextImpl@5b14b87d], intentFilter=[android.content.IntentFilter@73d95c24]], Wrapper[receiver=[com.example.congelador.ListaComprasWidget@2fd927d2], context=[android.app.ContextImpl@5b14b87d], intentFilter=[android.content.IntentFilter@78dfe3bc]]]
+    Intent = Intent { act=android.appwidget.action.APPWIDGET_UPDATE cmp=com.example.congelador/.ListaComprasWidget }; Matching wrappers: [Wrapper[receiver=[com.example.congelador.QuadroNotasWidget@5a91b805], context=[android.app.ContextImpl@5b14b87d], intentFilter=[android.content.IntentFilter@73d95c24]], Wrapper[receiver=[com.example.congelador.ListaComprasWidget@2fd927d2], context=[android.app.ContextImpl@5b14b87d], intentFilter=[android.content.IntentFilter@78dfe3bc]]]
+
+CapturasTest > vazio STANDARD_ERROR
+    Intent = Intent { act=android.appwidget.action.APPWIDGET_UPDATE cmp=com.example.congelador/.QuadroNotasWidget }; Matching wrappers: [Wrapper[receiver=[com.example.congelador.QuadroNotasWidget@4a4e9d31], context=[android.app.ContextImpl@7b7e00e6], intentFilter=[android.content.IntentFilter@6c1681fb]], Wrapper[receiver=[com.example.congelador.ListaComprasWidget@4629b221], context=[android.app.ContextImpl@7b7e00e6], intentFilter=[android.content.IntentFilter@783008c0]]]
+    Intent = Intent { act=android.appwidget.action.APPWIDGET_UPDATE cmp=com.example.congelador/.ListaComprasWidget }; Matching wrappers: [Wrapper[receiver=[com.example.congelador.QuadroNotasWidget@4a4e9d31], context=[android.app.ContextImpl@7b7e00e6], intentFilter=[android.content.IntentFilter@6c1681fb]], Wrapper[receiver=[com.example.congelador.ListaComprasWidget@4629b221], context=[android.app.ContextImpl@7b7e00e6], intentFilter=[android.content.IntentFilter@783008c0]]]
+
+BUILD SUCCESSFUL in 53s
+32 actionable tasks: 32 executed
+Configuration cache entry stored.
