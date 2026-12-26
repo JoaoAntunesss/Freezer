@@ -1160,23 +1160,7 @@ private fun Etiqueta(texto: String, cor: Color, modifier: Modifier = Modifier) {
         Text(texto, color = cor, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
     }
-}
-
-/** Mosaico de resumo: valor grande + legenda. */
-@Composable
-private fun MosaicoResumo(valor: String, legenda: String, cor: Color, icone: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).background(SurfaceDark).border(1.dp, GlassBorder, RoundedCornerShape(16.dp)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Icon(icone, contentDescription = null, tint = cor, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(valor, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-        Text(legenda, color = TextSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Estado vazio com ícone num círculo suave, título e sugestão. */
+}/** Estado vazio com ícone num círculo suave, título e sugestão. */
 @Composable
 private fun EstadoVazio(icone: androidx.compose.ui.graphics.vector.ImageVector, titulo: String, dica: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -1729,18 +1713,27 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
         }
     }
 
+    val editarArtigo: (ItemArca) -> Unit = { item ->
+        itemUsado = null
+        itemParaEditar = item
+        novaQtdEditada = item.quantidade.toString()
+        novosLitrosEditados = item.litrosVolume?.toString() ?: ""
+        novoPesoEditado = pesoParaCampo(item); novaUnidadeEditada = item.unidadePeso; novaFotoEditada = item.foto
+        novoNomeEditado = item.nome; novoPrecoEditado = item.preco?.toString() ?: ""; dataSelecionada = item.dataValidade
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Os meus espaços", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(arcaAtual?.nome ?: "Os meus espaços", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 FilledTonalButton(onClick = { mostrarCriarEquipamento = true }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = AccentStart.copy(alpha = 0.16f), contentColor = AccentStart)) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Novo", fontWeight = FontWeight.SemiBold)
+                    Text("Novo espaço", fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             if (todasArcas.isNotEmpty()) {
                 // Desenho para arcas, frigoríficos e despensas (prateleiras)
@@ -1751,77 +1744,55 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
                     item {
                         Column {
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Todos", "Arcas", "Frigoríficos", "Despensa").forEach { filtro ->
-                        FilterChip(
-                            selected = tipoFiltroVisual == filtro, onClick = { tipoFiltroVisual = filtro; viewModel.arcaSelecionadaIndex = 0 },
-                            label = { Text(filtro) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextPrimary),
-                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = tipoFiltroVisual == filtro, borderColor = GlassBorder, selectedBorderColor = AccentStart)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (!modoDesenho) {
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        categoriasDisponiveis.forEach { cat ->
+                val tipos = todasArcas.map { it.tipo }.distinct()
+                // O filtro por tipo só aparece quando há espaços de tipos diferentes e já são muitos para caber numa linha
+                if (tipoFiltroVisual != "Todos" || (tipos.size > 1 && todasArcas.size > 3)) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Todos" to "", "Arcas" to "Arca", "Frigoríficos" to "Frigorífico", "Despensa" to "Despensa").filter { it.second.isEmpty() || it.second in tipos }.forEach { (filtro, _) ->
                             FilterChip(
-                                selected = categoriaFiltro == cat, onClick = { categoriaFiltro = cat },
-                                label = { Text(cat, style = MaterialTheme.typography.bodySmall) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextSecondary),
-                                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = categoriaFiltro == cat, borderColor = GlassBorder, selectedBorderColor = AccentStart)
+                                selected = tipoFiltroVisual == filtro, onClick = { tipoFiltroVisual = filtro; viewModel.arcaSelecionadaIndex = 0 },
+                                label = { Text(filtro) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextPrimary),
+                                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = tipoFiltroVisual == filtro, borderColor = GlassBorder, selectedBorderColor = AccentStart)
                             )
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (minhasArcas.isNotEmpty()) {
-                    SecondaryScrollableTabRow(selectedTabIndex = viewModel.arcaSelecionadaIndex.coerceIn(0, minhasArcas.size - 1), containerColor = Color.Transparent, divider = {}, indicator = {}) {
+                // Trocar de espaço
+                if (minhasArcas.size > 1) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         minhasArcas.forEachIndexed { index, arca ->
                             val selecionado = viewModel.arcaSelecionadaIndex == index
-                            Tab(
+                            FilterChip(
                                 selected = selecionado, onClick = { viewModel.arcaSelecionadaIndex = index },
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        val iconVector = when(arca.tipo) {
-                                            "Frigorífico" -> Icons.Default.Kitchen
-                                            "Despensa" -> Icons.Default.Home
-                                            else -> Icons.Default.AcUnit
-                                        }
-                                        Icon(imageVector = iconVector, contentDescription = null, modifier = Modifier.size(16.dp).padding(end = 4.dp), tint = if (selecionado) AccentStart else TextSecondary)
-                                        Text(arca.nome, color = if (selecionado) AccentStart else TextSecondary, fontWeight = if(selecionado) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-                                    }
-                                }
+                                label = { Text(arca.nome, maxLines = 1) },
+                                leadingIcon = {
+                                    Icon(when (arca.tipo) { "Frigorífico" -> Icons.Default.Kitchen; "Despensa" -> Icons.Default.Home; else -> Icons.Default.AcUnit }, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart.copy(alpha = 0.18f), selectedLabelColor = AccentStart, selectedLeadingIconColor = AccentStart, containerColor = SurfaceDark, labelColor = TextPrimary, iconColor = TextSecondary),
+                                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selecionado, borderColor = GlassBorder, selectedBorderColor = Color.Transparent)
                             )
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 if (arcaAtual != null) {
-                    run {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(true to "Desenho", false to "Lista").forEach { (desenho, rotulo) ->
-                                FilterChip(
-                                    selected = vistaDesenho == desenho, onClick = { vistaDesenho = desenho },
-                                    label = { Text(rotulo) },
-                                    leadingIcon = if (vistaDesenho == desenho) ({ Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, selectedLeadingIconColor = BgDark, containerColor = SurfaceDark, labelColor = TextPrimary)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    if (arcaAtual.tipo != "Despensa" && !modoDesenho) {
-                        DesenhoArcaTech(percentagem = viewModel.getOcupacaoAtual(arcaAtual), volumeOcupado = viewModel.getVolumeOcupadoNum(arcaAtual.id), capacidadeTotal = arcaAtual.capacidadeLitros)
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
+                    val todosDaArca = viewModel.listaItens.filter { it.arcaId == arcaAtual.id }
+                    PainelEspaco(arcaAtual, todosDaArca, viewModel.getVolumeOcupadoNum(arcaAtual.id), viewModel.getOcupacaoAtual(arcaAtual), viewModel.diasAvisoValidade)
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (ContextCompat.checkSelfPermission(contextoApp, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) mostrarScannerCamera = true
+                                else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            },
+                            modifier = Modifier.weight(1.3f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentStart), shape = RoundedCornerShape(26.dp), contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.QrCodeScanner, contentDescription = null, tint = BgDark, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Ler código", color = BgDark, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
                         Button(
                             onClick = {
                                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -1830,39 +1801,17 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                                 }
                                 try { launcherVozAvancada.launch(intent) } catch (_: Exception) { Toast.makeText(contextoApp, "Voz não disponível.", Toast.LENGTH_SHORT).show() }
                             },
-                            modifier = Modifier.weight(1f).height(46.dp), colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark),
-                            border = BorderStroke(1.dp, OutlineColor), shape = RoundedCornerShape(14.dp)
+                            modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark),
+                            shape = RoundedCornerShape(26.dp), contentPadding = PaddingValues(horizontal = 12.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Mic, contentDescription = null, tint = AccentStart, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Voz IA", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                        }
-
-                        Button(
-                            onClick = {
-                                if (ContextCompat.checkSelfPermission(contextoApp, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) mostrarScannerCamera = true
-                                else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                            },
-                            modifier = Modifier.weight(1f).height(46.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentStart), shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.QrCodeScanner, contentDescription = null, tint = BgDark, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Ler código", color = BgDark, fontWeight = FontWeight.SemiBold)
+                            Icon(imageVector = Icons.Default.Mic, contentDescription = null, tint = AccentStart, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Dizer", color = TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
+                    if (modoDesenho && pesquisaStock.isBlank()) UsaPrimeiro(todosDaArca, viewModel.diasAvisoValidade) { editarArtigo(it) }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (!modoDesenho) {
-                        val itensResumo = viewModel.listaItens.filter { it.arcaId == arcaAtual.id }
-                        val aExpirarResumo = itensResumo.count { it.dataValidade != null && diasAte(it.dataValidade) in 0..viewModel.diasAvisoValidade }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MosaicoResumo("${itensResumo.sumOf { it.quantidade }}", "Unidades", AccentStart, Icons.Default.Inventory2, Modifier.weight(1f))
-                            MosaicoResumo("${itensResumo.size}", "Artigos", AccentEnd, Icons.Default.Category, Modifier.weight(1f))
-                            MosaicoResumo("$aExpirarResumo", "A expirar", if (aExpirarResumo > 0) WarnColor else OkColor, if (aExpirarResumo > 0) Icons.Default.Schedule else Icons.Default.CheckCircle, Modifier.weight(1f))
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = pesquisaStock, onValueChange = { pesquisaStock = it },
                         placeholder = { Text("Pesquisar artigo...", color = TextSecondary) },
@@ -1870,8 +1819,29 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                         singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = SurfaceDark, unfocusedContainerColor = SurfaceDark, focusedBorderColor = AccentStart, unfocusedBorderColor = Color.Transparent)
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(true to "Por categoria", false to "Lista").forEach { (desenho, rotulo) ->
+                            FilterChip(
+                                selected = vistaDesenho == desenho, onClick = { vistaDesenho = desenho },
+                                label = { Text(rotulo) },
+                                leadingIcon = if (vistaDesenho == desenho) ({ Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, selectedLeadingIconColor = BgDark, containerColor = SurfaceDark, labelColor = TextPrimary)
+                            )
+                        }
+                    }
+                    if (!modoDesenho) {
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            categoriasDisponiveis.forEach { cat ->
+                                FilterChip(
+                                    selected = categoriaFiltro == cat, onClick = { categoriaFiltro = cat },
+                                    label = { Text(cat, style = MaterialTheme.typography.bodySmall) },
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextSecondary),
+                                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = categoriaFiltro == cat, borderColor = GlassBorder, selectedBorderColor = AccentStart)
+                                )
+                            }
+                        }
+                    }
                 }
                         }
                     }
@@ -1888,14 +1858,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                                 else viewModel.atualizarItemArca(item.copy(quantidade = item.quantidade - 1))
                             },
                             onMais = { itemUsado = null; viewModel.atualizarItemArca(item.copy(quantidade = item.quantidade + 1)) },
-                            onEditar = {
-                                itemUsado = null
-                                itemParaEditar = item
-                                novaQtdEditada = item.quantidade.toString()
-                                novosLitrosEditados = item.litrosVolume?.toString() ?: ""
-                                novoPesoEditado = pesoParaCampo(item); novaUnidadeEditada = item.unidadePeso; novaFotoEditada = item.foto
-                                novoNomeEditado = item.nome; novoPrecoEditado = item.preco?.toString() ?: ""; dataSelecionada = item.dataValidade
-                            },
+                            onEditar = { editarArtigo(item) },
                             onApagar = { itemUsado = null; itemParaApagar = item },
                             onDeitarFora = { itemUsado = null; viewModel.deitarFora(item); Toast.makeText(contextoApp, "${item.nome} registado como desperdício.", Toast.LENGTH_SHORT).show() }
                         )
@@ -1911,7 +1874,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                         }
                         if (modoDesenho && pesquisaStock.isBlank()) {
                             item(key = "desenho") {
-                                VistaEspaco(arcaAtual, itensDaArca, viewModel.diasAvisoValidade, viewModel.getVolumeOcupadoNum(arcaAtual.id)) { artigo ->
+                                VistaEspaco(arcaAtual, itensDaArca, viewModel.diasAvisoValidade) { artigo ->
                                     Column {
                                         cartaoDoArtigo(artigo)
                                         if (itemUsado?.id == artigo.id) {
@@ -1934,7 +1897,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                 }
             } else {
                 Box(modifier = Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
-                    EstadoVazio(Icons.Default.Kitchen, "Ainda não tens espaços", "Toca em \"Novo\" para criar uma arca, frigorífico ou despensa.")
+                    EstadoVazio(Icons.Default.Kitchen, "Ainda não tens espaços", "Toca em \"Novo espaço\" para criar uma arca, frigorífico ou despensa.")
                 }
             }
         }
@@ -3372,31 +3335,7 @@ fun EcraConfiguracoes(viewModel: ArcaViewModel) {
         }
         Spacer(modifier = Modifier.height(32.dp))
     }
-}
-
-@Composable
-fun DesenhoArcaTech(percentagem: Float, volumeOcupado: Float, capacidadeTotal: Float) {
-    val anim by animateFloatAsState(targetValue = percentagem.coerceIn(0f, 1f), animationSpec = tween(900), label = "")
-    val cor = when { percentagem >= 0.85f -> ErrorColor; percentagem >= 0.7f -> WarnColor; else -> AccentStart }
-    Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SurfaceDark).border(1.dp, GlassBorder, RoundedCornerShape(16.dp)).padding(14.dp)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Column {
-                Text("Ocupação", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-                Text("${(percentagem * 100).toInt()}%", color = cor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-            }
-            Text("${volumeOcupado.toInt()} L de ${capacidadeTotal.toInt()} L", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Box(modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(BgDark)) {
-            Box(modifier = Modifier.fillMaxWidth(anim).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(
-                if (percentagem >= 0.7f) Brush.horizontalGradient(listOf(cor, cor)) else AestheticGradient))
-        }
-    }
-}
-
-// ---------- PLANO: 24 horas grátis, depois 1 €/mês ou 10 €/ano ----------
+}// ---------- PLANO: 24 horas grátis, depois 1 €/mês ou 10 €/ano ----------
 // O servidor da AW (appEstado) confirma a conta Google e procura o pagamento no Stripe.
 // Sem internet vale a última resposta guardada (o teste acaba à hora certa; o pago tem 7 dias de folga).
 private const val PLANO_API = "https://europe-west1-aw-sites-e31c3.cloudfunctions.net/"
