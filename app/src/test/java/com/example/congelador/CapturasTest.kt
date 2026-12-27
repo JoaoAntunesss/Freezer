@@ -43,6 +43,14 @@ class CapturasTest {
             i("1", "Pescada", 3, 12f, 5, "Peixe"), i("1", "Ervilhas", 2, 4f, 200, "Legumes"), i("1", "Brócolos", 1, 3f, 120, "Legumes"),
             i("2", "Iogurtes naturais", 8, 60f, 1, "Lacticínios"), i("2", "Leite meio gordo", 6, 150f, 90, "Bebidas"), i("2", "Alface", 1, 30f, 2, "Legumes"),
             i("3", "Atum em lata", 6, null, 400, "Enlatados"), i("3", "Arroz agulha", 3, null, 300, "Massas e Arroz"), i("3", "Esparguete", 4, null, 300, "Massas e Arroz"), i("3", "Cereais", 1, null, 60, "Pequeno-almoço"), i("3", "Grão", 5, null, 500, "Enlatados"))
+        if (!vazio) {
+            val mes = listOf("Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro")[java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)] + " " + java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+            val hoje = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+            m.ementas = listOf(EmentaMensal(mesAno = mes, diaMes = "$hoje", regimeRefeicao = "Jantar", prato = "Arroz de frango", ingredientesNecessarios = "Peitos de frango, arroz, ervilhas", requerDescongelamento = true, criador = "a@b.pt", membros = "a@b.pt"), EmentaMensal(mesAno = mes, diaMes = "12", prato = "Pescada no forno", criador = "a@b.pt", membros = "a@b.pt"))
+            m.listasCompras = listOf(ListaCompras(id = "l1", nome = "Semana", criador = "a@b.pt", membros = "a@b.pt"), ListaCompras(id = "l2", nome = "Jantar de sábado", criador = "a@b.pt", membros = "a@b.pt, x@y.pt"))
+            fun c(l: String, n: String, q: String, ok: Boolean, p: Float?, cat: String) = ItemCompra(listaId = l, nome = n, quantidade = q, comprado = ok, preco = p, loja = "Continente", categoria = cat)
+            m.itensCompra = listOf(c("l1", "Leite", "6", true, 5.4f, "Bebidas"), c("l1", "Peito de frango", "2", false, 7.2f, "Carnes"), c("l1", "Brócolos", "1", false, 1.6f, "Legumes"), c("l1", "Pescada", "1", false, null, "Peixe"), c("l2", "Batatas", "1", false, 2.1f, "Legumes"))
+        }
         return m
     }
     private fun percurso(n: String, m: ArcaViewModel, completo: Boolean) {
@@ -51,9 +59,18 @@ class CapturasTest {
         passa(); foto("$n-1"); puxa(); passa(); foto("$n-2")
         if (!completo) return
         m.arcaSelecionadaIndex = 1; passa(); foto("$n-3-frigorifico"); m.arcaSelecionadaIndex = 2; passa(); foto("$n-4-despensa")
-        for ((k, s) in listOf("Ementas", "Compras", "Gastos", "Definições").withIndex()) { r.onAllNodesWithText(s).onLast().performClick(); passa(); foto("$n-${k + 5}-${s.lowercase().take(4)}") }
+        abas(n)
+    }
+    private fun abas(n: String) {
+        for ((k, s) in listOf("Ementas", "Compras", "Gastos", "Definições").withIndex()) {
+            r.onAllNodesWithText(s).onLast().performClick(); passa(); foto("$n-${k + 5}-${s.lowercase().take(4)}")
+            if (s == "Compras") {
+                r.onAllNodesWithText("Semana").onFirst().performClick(); passa(); foto("$n-6-lista"); puxa(); passa(); foto("$n-6-lista-b")
+                r.onAllNodesWithText("Modo loja").onFirst().performClick(); passa(); foto("$n-6-loja"); r.onAllNodesWithContentDescription("Voltar às listas").onFirst().performClick(); passa()
+            } else { puxa(); passa(); foto("$n-${k + 5}-${s.lowercase().take(4)}-b") }
+        }
     }
     @Test fun cheio() = percurso("cheio", vm(), true)
     @Test fun vazio() = percurso("vazio", vm(true), false)
-    @Test @Config(qualifiers = "pt-rPT-w360dp-h640dp-normal-long-notround-any-320dpi-keyshidden-nonav", fontScale = 1.3f) fun pequeno() = percurso("pequeno", vm(), false)
+    @Test @Config(qualifiers = "pt-rPT-w360dp-h640dp-normal-long-notround-any-320dpi-keyshidden-nonav", fontScale = 1.3f) fun pequeno() = percurso("pequeno", vm(), true)
 }
