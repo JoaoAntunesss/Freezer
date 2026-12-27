@@ -39,8 +39,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -2233,7 +2231,6 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
     val diaHojeNum = calendarAtual.get(Calendar.DAY_OF_MONTH)
 
     val mesesNomes = listOf("Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro")
-    val anosDisponiveis = listOf(anoAtualNum - 1, anoAtualNum, anoAtualNum + 1)
 
     var anoSelecionado by rememberSaveable { mutableStateOf(anoAtualNum) }
     var mesSelecionadoIndex by rememberSaveable { mutableStateOf(mesAtualNum) }
@@ -2261,93 +2258,61 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
     val totalDiasNoMes = calTemp.getActualMaximum(Calendar.DAY_OF_MONTH)
     val primeiroDiaSemana = (calTemp.get(Calendar.DAY_OF_WEEK) + 5) % 7
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Calendário de Ementas", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+    // A página rola inteira, para o mês aparecer sempre completo
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ementas", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             Button(onClick = { mostrarDialogo = true }, colors = ButtonDefaults.buttonColors(containerColor = AccentStart, contentColor = BgDark)) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Nova", fontWeight = FontWeight.Bold)
+                Text("Nova refeição", fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { mostrarReceitas = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, AccentStart.copy(alpha = 0.5f)), colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentStart)
-        ) {
-            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Receitas com o que tens", fontWeight = FontWeight.Bold)
+        // Um só controlo para o mês e o ano: setas para andar, e o nome leva de volta a hoje
+        val mudarMes: (Int) -> Unit = { passo ->
+            val total = anoSelecionado * 12 + mesSelecionadoIndex + passo
+            anoSelecionado = total / 12; mesSelecionadoIndex = total % 12
+            diaSelecionadoParaVer = if (anoSelecionado == anoAtualNum && mesSelecionadoIndex == mesAtualNum) diaHojeNum.toString() else "1"
         }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            anosDisponiveis.forEach { ano ->
-                FilterChip(
-                    selected = anoSelecionado == ano, onClick = { anoSelecionado = ano },
-                    label = { Text(ano.toString(), fontWeight = FontWeight.Bold) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextSecondary),
-                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = anoSelecionado == ano, borderColor = GlassBorder, selectedBorderColor = AccentStart)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            mesesNomes.forEachIndexed { index, mes ->
-                FilterChip(
-                    selected = mesSelecionadoIndex == index, onClick = { mesSelecionadoIndex = index; diaSelecionadoParaVer = "1" },
-                    label = { Text(mes, style = MaterialTheme.typography.bodySmall) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextSecondary),
-                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = mesSelecionadoIndex == index, borderColor = GlassBorder, selectedBorderColor = AccentStart)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { diaSem ->
-                Text(diaSem, color = TextSecondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
+        val noMesAtual = anoSelecionado == anoAtualNum && mesSelecionadoIndex == mesAtualNum
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("${mesesNomes[mesSelecionadoIndex]} de $anoSelecionado", color = TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            if (!noMesAtual) TextButton(onClick = { anoSelecionado = anoAtualNum; mesSelecionadoIndex = mesAtualNum; diaSelecionadoParaVer = diaHojeNum.toString() }) { Text("Hoje", color = AccentStart, fontWeight = FontWeight.SemiBold) }
+            IconButton(onClick = { mudarMes(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior", tint = AccentStart, modifier = Modifier.size(30.dp)) }
+            IconButton(onClick = { mudarMes(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Mês seguinte", tint = AccentStart, modifier = Modifier.size(30.dp)) }
         }
         Spacer(modifier = Modifier.height(4.dp))
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(210.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(primeiroDiaSemana) {
-                Box(modifier = Modifier.aspectRatio(1f))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { diaSem ->
+                Text(diaSem, color = TextSecondary, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-
-            items(totalDiasNoMes) { index ->
-                val diaNum = index + 1
-                val diaStr = diaNum.toString()
-                val ementasDoDia = minhasEmentas.filter { it.mesAno.equals(mesAnoStr, true) && it.diaMes == diaStr }
-                val temRefeicao = ementasDoDia.isNotEmpty()
-                val requerDescong = ementasDoDia.any { it.requerDescongelamento }
-                val selecionado = diaSelecionadoParaVer == diaStr
-                val éHoje = (anoSelecionado == anoAtualNum && mesSelecionadoIndex == mesAtualNum && diaNum == diaHojeNum)
-
-                Box(
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selecionado) AccentStart else if (temRefeicao) SurfaceDark else BgDark)
-                        .border(
-                            width = if (éHoje) 2.dp else 1.dp,
-                            color = if (éHoje) AccentStart else if (requerDescong) ErrorColor else if (temRefeicao) AccentStart else GlassBorder,
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        .clickable { diaSelecionadoParaVer = diaStr },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = diaStr, color = if (selecionado) BgDark else TextPrimary, fontWeight = if (éHoje) FontWeight.Black else FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                        if (temRefeicao) {
-                            Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(if (selecionado) BgDark else if (requerDescong) ErrorColor else AccentStart))
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        val ementasDoMes = minhasEmentas.filter { it.mesAno.equals(mesAnoStr, true) }
+        (0 until (primeiroDiaSemana + totalDiasNoMes + 6) / 7).forEach { semana ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                (0..6).forEach { coluna ->
+                    val diaNum = semana * 7 + coluna - primeiroDiaSemana + 1
+                    if (diaNum !in 1..totalDiasNoMes) Spacer(Modifier.weight(1f))
+                    else {
+                        val diaStr = diaNum.toString()
+                        val doDia = ementasDoMes.filter { it.diaMes == diaStr }
+                        val descongelar = doDia.any { it.requerDescongelamento }
+                        val selecionado = diaSelecionadoParaVer == diaStr
+                        val hoje = noMesAtual && diaNum == diaHojeNum
+                        Box(
+                            modifier = Modifier.weight(1f).height(48.dp).padding(3.dp).clip(RoundedCornerShape(12.dp))
+                                .background(if (selecionado) AccentStart else if (doDia.isNotEmpty()) SurfaceDark else Color.Transparent)
+                                .then(if (hoje && !selecionado) Modifier.border(1.5.dp, AccentStart, RoundedCornerShape(12.dp)) else Modifier)
+                                .clickable(onClickLabel = "Ver o dia $diaStr") { diaSelecionadoParaVer = diaStr },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(diaStr, color = if (selecionado) BgDark else TextPrimary, fontWeight = if (hoje || selecionado) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                                if (doDia.isNotEmpty()) Box(modifier = Modifier.padding(top = 2.dp).size(5.dp).clip(CircleShape).background(if (selecionado) BgDark else if (descongelar) ErrorColor else AccentStart))
+                            }
                         }
                     }
                 }
@@ -2356,7 +2321,7 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = if (diaSelecionadoParaVer != null) "Refeições do Dia $diaSelecionadoParaVer de $mesAnoStr" else "Todas as ementas de $mesAnoStr",
+            text = if (diaSelecionadoParaVer != null) if (noMesAtual && diaSelecionadoParaVer == diaHojeNum.toString()) "Hoje" else "Dia $diaSelecionadoParaVer de ${mesesNomes[mesSelecionadoIndex].lowercase()}" else "Todas as ementas de $mesAnoStr",
             color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -2367,62 +2332,55 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
         }
 
         if (ementasFiltradas.isEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("Sem refeições registadas para esta seleção.", color = TextSecondary) }
+            Text("Ainda sem refeições neste dia.", color = TextSecondary, style = MaterialTheme.typography.bodyLarge)
         } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(ementasFiltradas.sortedWith(compareBy<EmentaMensal>({ it.diaMes.toIntOrNull() ?: 0 }, { it.regimeRefeicao }))) { ementa ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().border(0.5.dp, if (ementa.requerDescongelamento) ErrorColor else GlassBorder, RoundedCornerShape(16.dp)),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Dia ${ementa.diaMes} (${ementa.regimeRefeicao})", color = AccentStart, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                                    if (ementa.requerDescongelamento) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Surface(color = ErrorColor.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
-                                            Text("⚠️ Requer Descongelamento", color = ErrorColor, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ementasFiltradas.sortedWith(compareBy<EmentaMensal>({ it.diaMes.toIntOrNull() ?: 0 }, { it.regimeRefeicao })).forEach { ementa ->
+                    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SurfaceDark).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
+                        Text(ementa.regimeRefeicao, color = AccentStart, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text(ementa.prato, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                        if (ementa.ingredientesNecessarios.isNotBlank()) Text(ementa.ingredientesNecessarios, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+                        if (ementa.requerDescongelamento) Row(modifier = Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.AcUnit, contentDescription = null, tint = WarnColor, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("É preciso descongelar antes", color = WarnColor, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { ementaParaPartilhar = ementa; mensagemPartilhaEmenta = "Olá! Para o ${ementa.regimeRefeicao} do dia ${ementa.diaMes} temos: ${ementa.prato}." }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Partilhar", color = AccentStart) }
+                            Spacer(Modifier.width(12.dp))
+                            TextButton(onClick = {
+                                val intent = Intent(Intent.ACTION_INSERT).apply {
+                                    data = CalendarContract.Events.CONTENT_URI
+                                    putExtra(CalendarContract.Events.TITLE, "Refeição: ${ementa.prato} (${ementa.regimeRefeicao})")
+                                    putExtra(CalendarContract.Events.DESCRIPTION, "Ingredientes: ${ementa.ingredientesNecessarios}.")
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { ementaParaPartilhar = ementa; mensagemPartilhaEmenta = "Olá! Para o ${ementa.regimeRefeicao} do dia ${ementa.diaMes} temos: ${ementa.prato}." }) {
-                                        Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = AccentStart)
-                                    }
-                                    IconButton(onClick = {
-                                        val intent = Intent(Intent.ACTION_INSERT).apply {
-                                            data = CalendarContract.Events.CONTENT_URI
-                                            putExtra(CalendarContract.Events.TITLE, "Refeição: ${ementa.prato} (${ementa.regimeRefeicao})")
-                                            putExtra(CalendarContract.Events.DESCRIPTION, "Ingredientes: ${ementa.ingredientesNecessarios}.")
-                                        }
-                                        try { contextoApp.startActivity(intent) } catch (_: Exception) { Toast.makeText(contextoApp, "Não foi possível abrir o calendário.", Toast.LENGTH_SHORT).show() }
-                                    }) {
-                                        Icon(imageVector = Icons.Default.Event, contentDescription = "Adicionar ao Calendário", tint = AccentStart)
-                                    }
-                                    IconButton(onClick = { viewModel.apagarEmentaMensal(ementa) }) {
-                                        Icon(imageVector = Icons.Default.DeleteOutline, contentDescription = null, tint = ErrorColor)
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(ementa.prato, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                            if (ementa.ingredientesNecessarios.isNotBlank()) {
-                                Text("Ingredientes: ${ementa.ingredientesNecessarios}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                            }
+                                try { contextoApp.startActivity(intent) } catch (_: Exception) { Toast.makeText(contextoApp, "Não foi possível abrir o calendário.", Toast.LENGTH_SHORT).show() }
+                            }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Pôr no calendário", color = AccentStart, maxLines = 1) }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = { viewModel.apagarEmentaMensal(ementa) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Apagar ${ementa.prato}", tint = TextSecondary) }
                         }
                     }
                 }
             }
         }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = { mostrarReceitas = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark, contentColor = AccentStart)
+        ) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Receitas com o que tens", fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(modifier = Modifier.height(24.dp))
 
         if (mostrarDialogo) {
             AlertDialog(
                 onDismissRequest = { mostrarDialogo = false }, containerColor = SurfaceDark,
-                title = { Text("Planear Refeição para o Dia ${diaSelecionadoParaVer ?: "1"} de $mesAnoStr", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                title = { Text("Nova refeição, dia ${diaSelecionadoParaVer ?: "1"} de ${mesesNomes[mesSelecionadoIndex].lowercase()}", color = TextPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        Text("Regime:", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("Refeição", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Almoço", "Jantar").forEach { reg ->
                                 FilterChip(
@@ -2431,13 +2389,13 @@ fun EcraEmentas(viewModel: ArcaViewModel) {
                                 )
                             }
                         }
-                        OutlinedTextField(value = pratoInput, onValueChange = { pratoInput = it }, label = { Text("Prato Principal", color = TextSecondary) }, shape = RoundedCornerShape(12.dp))
+                        OutlinedTextField(value = pratoInput, onValueChange = { pratoInput = it }, label = { Text("Prato", color = TextSecondary) }, shape = RoundedCornerShape(12.dp))
                         OutlinedTextField(value = ingredientesInput, onValueChange = { ingredientesInput = it }, label = { Text("Ingredientes necessários", color = TextSecondary) }, shape = RoundedCornerShape(12.dp))
 
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { requerDescongelamento = !requerDescongelamento }) {
                             Checkbox(checked = requerDescongelamento, onCheckedChange = { requerDescongelamento = it }, colors = CheckboxDefaults.colors(checkedColor = AccentStart))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Requer Descongelamento Prévio", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                            Text("É preciso descongelar antes", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 },
@@ -2505,31 +2463,31 @@ fun EcraCompras(viewModel: ArcaViewModel, navController: androidx.navigation.Nav
     val minhasListas = viewModel.getMinhasListas()
     val contextoApp = LocalContext.current
     val prefs = contextoApp.getSharedPreferences("FreezerPrefs", Context.MODE_PRIVATE)
-    val listaWidgetAtivaId = prefs.getString("widget_lista_selecionada_id", "") ?: ""
+    var listaWidgetAtivaId by remember { mutableStateOf(prefs.getString("widget_lista_selecionada_id", "") ?: "") }
 
+    val criarLista: () -> Unit = {
+        if (nomeNovaLista.isNotBlank()) {
+            val id = viewModel.criarListaCompras(nomeNovaLista)
+            val nomeCriado = nomeNovaLista
+            nomeNovaLista = ""
+            navController.navigate("detalhe_lista/$id/${Uri.encode(nomeCriado)}")
+        }
+    }
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Text("Compras", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
         OutlinedTextField(
             value = nomeNovaLista, onValueChange = { nomeNovaLista = it },
-            placeholder = { Text("Nova Lista de Compras...", color = TextSecondary) },
+            placeholder = { Text("Nome da nova lista", color = TextSecondary) },
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
             colors = TextFieldDefaults.colors(unfocusedContainerColor = SurfaceDark, focusedContainerColor = SurfaceDark, focusedIndicatorColor = AccentStart, unfocusedIndicatorColor = Color.Transparent),
-            trailingIcon = {
-                IconButton(onClick = {
-                    if (nomeNovaLista.isNotBlank()) {
-                        val id = viewModel.criarListaCompras(nomeNovaLista)
-                        val nomeCriado = nomeNovaLista
-                        nomeNovaLista = ""
-                        navController.navigate("detalhe_lista/$id/${Uri.encode(nomeCriado)}")
-                    }
-                }) { Icon(imageVector = Icons.Default.AddCircle, contentDescription = null, tint = AccentStart, modifier = Modifier.size(28.dp)) }
-            }
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { criarLista() }),
+            trailingIcon = { TextButton(onClick = criarLista, enabled = nomeNovaLista.isNotBlank()) { Text("Criar", color = if (nomeNovaLista.isNotBlank()) AccentStart else TextSecondary, fontWeight = FontWeight.SemiBold) } }
         )
         Spacer(modifier = Modifier.height(20.dp))
 
-        Text("As minhas listas", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (minhasListas.isEmpty()) EstadoVazio(Icons.Default.ShoppingCart, "Sem listas de compras", "Escreve um nome em cima para criar a primeira lista.", Modifier.padding(top = 24.dp))
+        if (minhasListas.isEmpty()) EstadoVazio(Icons.Default.ShoppingCart, "Sem listas de compras", "Escreve um nome em cima e toca em Criar.", Modifier.padding(top = 24.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             items(minhasListas) { lista ->
                 val itensDestaLista = viewModel.itensCompra.filter { it.listaId == lista.id }
@@ -2537,74 +2495,52 @@ fun EcraCompras(viewModel: ArcaViewModel, navController: androidx.navigation.Nav
                 val totalGastoLista = lista.valorGlobal ?: totalItens
                 val isWidgetAtiva = listaWidgetAtivaId == lista.id
 
-                Card(
-                    modifier = Modifier.fillMaxWidth().animateContentSize().border(
-                        BorderStroke(if (isWidgetAtiva) 2.dp else 0.5.dp, if (isWidgetAtiva) AccentStart else GlassBorder),
-                        RoundedCornerShape(16.dp)
-                    ),
-                    colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
+                val minha = lista.criador == viewModel.utilizadorAtualEmail
+                val comprados = itensDestaLista.count { it.comprado }
+                var menu by remember(lista.id) { mutableStateOf(false) }
+                Column(
+                    modifier = Modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(20.dp)).background(SurfaceDark)
+                        .clickable(onClickLabel = "Abrir ${lista.nome}") { navController.navigate("detalhe_lista/${lista.id}/${Uri.encode(lista.nome)}") }.padding(start = 16.dp, bottom = 16.dp, top = 6.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f).clickable { navController.navigate("detalhe_lista/${lista.id}/${Uri.encode(lista.nome)}") }) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(lista.nome, fontWeight = FontWeight.Bold, color = if (lista.concluida) TextSecondary else TextPrimary, style = MaterialTheme.typography.titleMedium)
-                                    if (isWidgetAtiva) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Surface(color = AccentStart.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
-                                            Text("Ativa no widget", color = AccentStart, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(lista.nome, fontWeight = FontWeight.Bold, color = if (lista.concluida) TextSecondary else TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${lista.nome}", tint = TextSecondary) }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = SurfaceDark) {
+                                if (minha) DropdownMenuItem(text = { Text("Partilhar", color = TextPrimary) }, leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = AccentStart) }, onClick = { menu = false; listaParaPartilhar = lista })
+                                DropdownMenuItem(
+                                    text = { Text(if (isWidgetAtiva) "Já está no widget" else "Mostrar no widget", color = TextPrimary) },
+                                    leadingIcon = { Icon(if (isWidgetAtiva) Icons.Default.Check else Icons.Default.Home, contentDescription = null, tint = AccentStart) },
+                                    onClick = {
+                                        menu = false
+                                        prefs.edit().putString("widget_lista_selecionada_id", lista.id).apply(); listaWidgetAtivaId = lista.id
+                                        Toast.makeText(contextoApp, "Esta lista aparece agora no widget.", Toast.LENGTH_SHORT).show()
+                                        val intent = Intent(contextoApp, ListaComprasWidget::class.java).apply {
+                                            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
                                         }
+                                        contextoApp.sendBroadcast(intent)
                                     }
-                                }
-                                if (itensDestaLista.isNotEmpty()) {
-                                    val comprados = itensDestaLista.count { it.comprado }
-                                    Text("$comprados/${itensDestaLista.size} comprados", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                    LinearProgressIndicator(
-                                        progress = { comprados.toFloat() / itensDestaLista.size },
-                                        color = AccentStart, trackColor = BgDark,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(4.dp))
-                                    )
-                                }
-                                if (totalGastoLista > 0f) {
-                                    Text(
-                                        text = String.format(Locale.getDefault(), "Total Gasto: %.2f € ${if(lista.valorGlobal != null) "(Global)" else ""}", totalGastoLista),
-                                        color = AccentStart, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                if (lista.criador == viewModel.utilizadorAtualEmail) {
-                                    if (lista.membros.isNotEmpty()) Text("Partilhado com: ${lista.membros}", color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                } else {
-                                    Text("Partilhado por: ${lista.criador}", color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (lista.criador == viewModel.utilizadorAtualEmail) {
-                                    IconButton(onClick = { listaParaPartilhar = lista }) { Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = AccentStart) }
-                                }
-                                IconButton(onClick = { listaParaApagar = lista }) {
-                                    Icon(
-                                        imageVector = if (lista.criador == viewModel.utilizadorAtualEmail) Icons.Default.DeleteOutline else Icons.AutoMirrored.Filled.ExitToApp,
-                                        tint = ErrorColor, contentDescription = null
-                                    )
-                                }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (minha) "Apagar" else "Sair da lista", color = ErrorColor) },
+                                    leadingIcon = { Icon(if (minha) Icons.Default.DeleteOutline else Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = ErrorColor) },
+                                    onClick = { menu = false; listaParaApagar = lista }
+                                )
                             }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = {
-                                prefs.edit().putString("widget_lista_selecionada_id", lista.id).apply()
-                                Toast.makeText(contextoApp, "Definida como lista do Widget!", Toast.LENGTH_SHORT).show()
-                                val intent = Intent(contextoApp, ListaComprasWidget::class.java).apply {
-                                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                                }
-                                contextoApp.sendBroadcast(intent)
-                            },
-                            modifier = Modifier.fillMaxWidth().height(36.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (isWidgetAtiva) AccentStart else GlassBorder)
-                        ) {
-                            Text(if (isWidgetAtiva) "Lista Principal no Ecrã Inicial" else "Usar esta Lista no Widget", color = if (isWidgetAtiva) AccentStart else TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Column(modifier = Modifier.padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (itensDestaLista.isEmpty()) "Ainda sem artigos" else "$comprados de ${itensDestaLista.size} comprados", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                            if (totalGastoLista > 0f) Text(String.format(Locale.getDefault(), "%.2f €", totalGastoLista), color = TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         }
+                        if (itensDestaLista.isNotEmpty()) LinearProgressIndicator(
+                            progress = { comprados.toFloat() / itensDestaLista.size }, color = AccentStart, trackColor = BgDark, gapSize = 0.dp, drawStopIndicator = {},
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+                        )
+                        val partilha = if (!minha) "Partilhada por ${lista.criador}" else if (lista.membros.isNotEmpty() && lista.membros != lista.criador) "Partilhada com ${lista.membros}" else ""
+                        if (partilha.isNotEmpty()) Text(partilha, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (isWidgetAtiva) Text("No widget do ecrã inicial", color = AccentStart, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -2657,6 +2593,7 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
     var lojaItem by rememberSaveable { mutableStateOf("Continente") }
     var categoriaItem by rememberSaveable { mutableStateOf("Carnes") }
 
+    var maisDetalhes by rememberSaveable { mutableStateOf(false) }
     var modoSupermercado by rememberSaveable { mutableStateOf(false) }
     val activity = LocalContext.current as? android.app.Activity
 
@@ -2720,68 +2657,44 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
         .filter { it.nomeProduto.lowercase(Locale.getDefault()) == nomePesquisa }
         .maxByOrNull { it.dataRegisto }
 
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState())) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { navController.popBackStack() }) { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = AccentStart) }
-                Text(listaAtual?.nome ?: listaNome, style = MaterialTheme.typography.titleLarge, color = TextPrimary, fontWeight = FontWeight.Bold)
-            }
+    val adicionar: () -> Unit = {
+        if (nomeItem.isNotBlank()) {
+            viewModel.adicionarItemCompra(ItemCompra(listaId = listaRealId, nome = nomeItem, quantidade = qtdItem.ifBlank { "1" }, preco = numero(precoItem), loja = if (lojaItem.isBlank() || lojaItem == "Outra") "Geral" else lojaItem, categoria = categoriaItem))
+            nomeItem = ""; qtdItem = "1"; precoItem = ""
+        }
+    }
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.offset(x = (-12).dp)) { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar às listas", tint = AccentStart) }
+            Text(listaAtual?.nome ?: listaNome, style = MaterialTheme.typography.headlineSmall, color = TextPrimary, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             FilterChip(
                 selected = modoSupermercado,
                 onClick = { modoSupermercado = !modoSupermercado },
-                label = { Text("🛒 Super") },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextSecondary)
+                label = { Text(if (modoSupermercado) "Sair do modo loja" else "Modo loja", maxLines = 1) },
+                modifier = Modifier.heightIn(min = 40.dp),
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextPrimary)
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    if (ContextCompat.checkSelfPermission(contextoApp, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) abrirCamaraTalao()
-                    else permissaoCamaraTalao.launch(Manifest.permission.CAMERA)
-                }, modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark), border = BorderStroke(1.dp, AccentStart), shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(imageVector = Icons.Default.CameraAlt, contentDescription = null, tint = AccentStart)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Talão IA", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-            }
-            Button(
-                onClick = { viewModel.gerarPrevisaoComprasGemini(listaRealId) }, modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark), border = BorderStroke(1.dp, AccentStart), shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = AccentStart, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Previsão IA", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        Spacer(modifier = Modifier.height(8.dp))
 
         if (viewModel.aProcessarTalao || viewModel.aGerarPrevisaoCompras) {
+            Text(if (viewModel.aProcessarTalao) "A ler o talão…" else "A pensar em sugestões…", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(color = AccentStart, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth().border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp)),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(12.dp)
-        ) {
-            Column(modifier = Modifier.padding(12.dp).fillMaxWidth()) {
+        // No modo loja só ficam os artigos, grandes, para riscar com uma mão
+        if (!modoSupermercado) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
-                    value = valorGlobalInput,
-                    onValueChange = { valorGlobalInput = it; viewModel.atualizarValorGlobalLista(listaRealId, numero(it)) },
-                    label = { Text("Valor Global da Lista (€) - Opcional", color = TextSecondary) },
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)
+                    value = nomeItem, onValueChange = { nomeItem = it }, placeholder = { Text("Juntar artigo", color = TextSecondary) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), singleLine = true,
+                    colors = TextFieldDefaults.colors(unfocusedContainerColor = SurfaceDark, focusedContainerColor = SurfaceDark, focusedIndicatorColor = AccentStart, unfocusedIndicatorColor = Color.Transparent),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { adicionar() })
                 )
+                FilledIconButton(onClick = adicionar, enabled = nomeItem.isNotBlank(), modifier = Modifier.size(56.dp), shape = RoundedCornerShape(16.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = AccentStart, contentColor = BgDark, disabledContainerColor = SurfaceDark, disabledContentColor = TextSecondary)) {
+                    Icon(Icons.Default.Add, contentDescription = "Juntar à lista")
+                }
             }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = nomeItem, onValueChange = { nomeItem = it }, placeholder = { Text("Artigo...", color = TextSecondary) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
-
             if (sugestaoCrowd != null && nomeItem.isNotBlank()) {
                 Surface(
                     color = AccentStart.copy(alpha = 0.1f),
@@ -2799,7 +2712,12 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
                 }
             }
 
-            Text("Categoria do Artigo:", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { maisDetalhes = !maisDetalhes }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(if (maisDetalhes) "Menos detalhes" else "$categoriaItem, ${lojaItem.ifBlank { "Geral" }}, quantidade ${qtdItem.ifBlank { "1" }}", color = AccentStart, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(if (maisDetalhes) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = if (maisDetalhes) null else "Mudar categoria, loja, quantidade e preço", tint = AccentStart)
+            }
+            if (maisDetalhes) {
+            Text("Categoria", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("Carnes", "Peixe", "Legumes", "Pratos Prontos", "Bebidas", "Geral").forEach { cat ->
                     FilterChip(
@@ -2811,11 +2729,11 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtdItem, onValueChange = { qtdItem = it }, placeholder = { Text("Qtd", color = TextSecondary) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                OutlinedTextField(value = precoItem, onValueChange = { precoItem = it }, placeholder = { Text("Preço (€)", color = TextSecondary) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = qtdItem, onValueChange = { qtdItem = it }, label = { Text("Quantidade", color = TextSecondary) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = precoItem, onValueChange = { precoItem = it }, label = { Text("Preço (€)", color = TextSecondary) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
             }
 
-            Text("Escolher Loja:", color = TextSecondary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            Text("Loja", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 lojasPortuguesas.forEach { loja ->
                     val selecionada = lojaItem == loja
@@ -2832,25 +2750,13 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
                 OutlinedTextField(value = lojaCustom, onValueChange = { lojaCustom = it; lojaItem = it.ifBlank { "Geral" } }, placeholder = { Text("Nome da Loja...", color = TextSecondary) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-            Button(
-                onClick = {
-                    if (nomeItem.isNotBlank()) {
-                        viewModel.adicionarItemCompra(ItemCompra(listaId = listaRealId, nome = nomeItem, quantidade = qtdItem.ifBlank { "1" }, preco = numero(precoItem), loja = if (lojaItem.isBlank() || lojaItem == "Outra") "Geral" else lojaItem, categoria = categoriaItem))
-                        nomeItem = ""; qtdItem = "1"; precoItem = ""
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentStart, contentColor = BgDark), shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(imageVector = Icons.Default.Check, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Adicionar Artigo", fontWeight = FontWeight.Bold)
             }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Artigos na Lista", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            val desta = viewModel.itensCompra.filter { it.listaId == listaRealId }
+            Text(if (desta.isEmpty()) "Artigos" else "${desta.count { it.comprado }} de ${desta.size} comprados", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             val compradosAgora = viewModel.itensCompra.filter { it.listaId == listaRealId && it.comprado }
             if (compradosAgora.isNotEmpty()) {
                 TextButton(onClick = {
@@ -2863,21 +2769,21 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
 
         val meusItens = viewModel.itensCompra.filter { it.listaId == listaRealId }
         if (meusItens.isEmpty()) {
-            Text("Ainda sem artigos adicionados.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("Escreve o primeiro artigo em cima, lê um talão ou pede sugestões em baixo.", color = TextSecondary, style = MaterialTheme.typography.bodyLarge)
         } else {
             if (modoSupermercado) {
                 val itensAgrupados = meusItens.groupBy { it.categoria }
                 itensAgrupados.forEach { (categoria, itens) ->
-                    Text(categoria.uppercase(), color = AccentStart, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                    Text(categoria, color = AccentStart, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         itens.forEach { item ->
                             val alpha by animateFloatAsState(targetValue = if (item.comprado) 0.4f else 1f, label = "")
                             Row(
-                                modifier = Modifier.fillMaxWidth().animateContentSize().alpha(alpha).background(SurfaceDark, RoundedCornerShape(14.dp)).border(if(item.comprado) 0.dp else 1.dp, AccentStart, RoundedCornerShape(14.dp)).padding(16.dp).clickable { viewModel.alternarEstadoCompra(item) },
+                                modifier = Modifier.fillMaxWidth().animateContentSize().alpha(alpha).background(SurfaceDark, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).clickable { viewModel.alternarEstadoCompra(item) }.padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(checked = item.comprado, onCheckedChange = { viewModel.alternarEstadoCompra(item) }, colors = CheckboxDefaults.colors(checkedColor = AccentStart))
-                                Text(text = "${item.quantidade}x ${item.nome}", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, textDecoration = if (item.comprado) TextDecoration.LineThrough else TextDecoration.None, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                Text(text = if (item.quantidade == "1") item.nome else "${item.quantidade} × ${item.nome}", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, textDecoration = if (item.comprado) TextDecoration.LineThrough else TextDecoration.None, modifier = Modifier.weight(1f).padding(start = 8.dp))
                             }
                         }
                     }
@@ -2887,30 +2793,62 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
                     meusItens.forEach { item ->
                         val alpha by animateFloatAsState(targetValue = if (item.comprado) 0.4f else 1f, label = "")
                         Row(
-                            modifier = Modifier.fillMaxWidth().animateContentSize().alpha(alpha).background(SurfaceDark, RoundedCornerShape(14.dp)).border(0.5.dp, GlassBorder, RoundedCornerShape(14.dp)).padding(12.dp),
+                            modifier = Modifier.fillMaxWidth().animateContentSize().alpha(alpha).background(SurfaceDark, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Riscar") { viewModel.alternarEstadoCompra(item) }.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(checked = item.comprado, onCheckedChange = { viewModel.alternarEstadoCompra(item) }, colors = CheckboxDefaults.colors(checkedColor = AccentStart))
                             Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
                                 Text(text = item.nome, color = TextPrimary, fontWeight = FontWeight.Medium, textDecoration = if (item.comprado) TextDecoration.LineThrough else TextDecoration.None)
-                                val infoExtra = mutableListOf("Qtd: ${item.quantidade}", item.categoria)
+                                val infoExtra = mutableListOf("${item.quantidade} un.", item.categoria)
                                 if (item.preco != null) infoExtra.add(String.format(Locale.getDefault(), "%.2f €", item.preco))
                                 if (item.loja.isNotBlank()) infoExtra.add(item.loja)
-                                Text(text = infoExtra.joinToString(" • "), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text(text = infoExtra.joinToString(", "), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { itemParaEditar = item; editNome = item.nome; editQtd = item.quantidade; editPreco = item.preco?.toString() ?: ""; editLoja = item.loja }) {
-                                    Icon(imageVector = Icons.Default.Edit, contentDescription = null, tint = AccentStart)
+                                    Icon(imageVector = Icons.Default.Edit, contentDescription = "Editar ${item.nome}", tint = AccentStart)
                                 }
                                 if (item.comprado) {
-                                    IconButton(onClick = { itemParaTransferir = item }) { Icon(imageVector = Icons.Default.MoveToInbox, contentDescription = null, tint = AccentStart) }
+                                    IconButton(onClick = { itemParaTransferir = item }) { Icon(imageVector = Icons.Default.MoveToInbox, contentDescription = "Guardar ${item.nome} num espaço", tint = AccentStart) }
                                 }
-                                IconButton(onClick = { viewModel.apagarCompra(item) }) { Icon(imageVector = Icons.Default.Close, contentDescription = null, tint = TextSecondary) }
+                                IconButton(onClick = { viewModel.apagarCompra(item) }) { Icon(imageVector = Icons.Default.Close, contentDescription = "Tirar ${item.nome}", tint = TextSecondary) }
                             }
                         }
                     }
                 }
             }
+        }
+
+        if (!modoSupermercado) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (ContextCompat.checkSelfPermission(contextoApp, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) abrirCamaraTalao()
+                        else permissaoCamaraTalao.launch(Manifest.permission.CAMERA)
+                    }, modifier = Modifier.weight(1f).height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark, contentColor = TextPrimary), shape = RoundedCornerShape(26.dp), contentPadding = PaddingValues(horizontal = 10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.CameraAlt, contentDescription = null, tint = AccentStart, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Ler talão", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                Button(
+                    onClick = { viewModel.gerarPrevisaoComprasGemini(listaRealId) }, modifier = Modifier.weight(1f).height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark, contentColor = TextPrimary), shape = RoundedCornerShape(26.dp), contentPadding = PaddingValues(horizontal = 10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = AccentStart, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Sugestões", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = valorGlobalInput,
+                onValueChange = { valorGlobalInput = it; viewModel.atualizarValorGlobalLista(listaRealId, numero(it)) },
+                label = { Text("Total pago no fim (€), se quiseres", color = TextSecondary) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)
+            )
         }
 
         itemParaEditar?.let { selItemParaEditar ->
@@ -2993,91 +2931,96 @@ fun EcraGastos(viewModel: ArcaViewModel) {
     val meusItensCompra = viewModel.itensCompra.filter { idsMinhasListas.contains(it.listaId) }
     val itensFrequentes = viewModel.listaItens.groupBy { it.nome }.mapValues { it.value.sumOf { item -> item.quantidade } }.entries.sortedByDescending { it.value }.take(5)
 
+    val valorGuardado = gastosPorEquipamento.values.sum()
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
-        Spacer(modifier = Modifier.height(8.dp))
-        Text("Gastos e stock", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-        Spacer(modifier = Modifier.height(16.dp))
+        Text("Gastos", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
 
-        Card(
-            modifier = Modifier.fillMaxWidth().border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp)),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(20.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Total gasto em compras", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = String.format(Locale.getDefault(), "%.2f €", totalGeral), color = AccentStart, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displaySmall)
-            }
-        }
+        Text(euros(totalGeral), color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displayMedium, maxLines = 1)
+        Text(
+            if (totalGeral > 0f) "gastos nas tuas ${minhasListas.size} listas de compras" else "Os preços das listas de compras somam aqui.",
+            color = TextSecondary, style = MaterialTheme.typography.bodyLarge
+        )
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth().border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp)),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                Text("Produtos com mais stock", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(8.dp))
-                if (itensFrequentes.isEmpty()) {
-                    Text("Ainda sem dados suficientes de consumo.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                } else {
-                    itensFrequentes.forEach { (nome, qtd) ->
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("• $nome", color = TextSecondary)
-                            Text("$qtd un.", color = AccentStart, fontWeight = FontWeight.Bold)
-                        }
+        TituloGrupo("Guardado em casa", if (valorGuardado > 0f) euros(valorGuardado) else null)
+        if (gastosPorEquipamento.isEmpty()) Text("Cria um espaço no Stock para veres o valor do que tens.", color = TextSecondary, style = MaterialTheme.typography.bodyLarge)
+        else GrupoLinhas {
+            val maximo = gastosPorEquipamento.values.maxOrNull() ?: 0f
+            gastosPorEquipamento.entries.forEachIndexed { i, (nome, valor) ->
+                if (i > 0) LinhaDivisoria()
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(nome, color = TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(euros(valor), color = TextPrimary, fontWeight = FontWeight.SemiBold)
                     }
+                    if (maximo > 0f) LinearProgressIndicator(
+                        progress = { valor / maximo }, color = AccentStart, trackColor = BgDark, gapSize = 0.dp, drawStopIndicator = {},
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(4.dp))
+                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("Valor por espaço", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-        gastosPorEquipamento.forEach { (nomeEquip, valorStock) ->
-            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp)), colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(nomeEquip, color = TextPrimary, fontWeight = FontWeight.Medium)
-                        Text(String.format(Locale.getDefault(), "%.2f €", valorStock), color = AccentStart, fontWeight = FontWeight.Bold)
-                    }
-                    val maximoEquip = gastosPorEquipamento.values.maxOrNull() ?: 0f
-                    if (maximoEquip > 0f) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { valorStock / maximoEquip },
-                            color = AccentStart, trackColor = BgDark,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
-                        )
-                    }
+        TituloGrupo("O que mais tens")
+        if (itensFrequentes.isEmpty()) Text("Aparece aqui quando juntares artigos ao Stock.", color = TextSecondary, style = MaterialTheme.typography.bodyLarge)
+        else GrupoLinhas {
+            itensFrequentes.forEachIndexed { i, (nome, qtd) ->
+                if (i > 0) LinhaDivisoria()
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Text(nome, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("$qtd un.", color = TextSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth().border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp)),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = ErrorColor)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Desperdício (expirados)", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                if (viewModel.desperdicios.isEmpty()) {
-                    Text("Parabéns! Nenhum produto desperdiçado por validade.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Text("Total de itens perdidos: ${viewModel.desperdicios.size}", color = ErrorColor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    viewModel.desperdicios.take(5).forEach { d ->
-                        val dataExp = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(d.dataExpiracao))
-                        Text("• ${d.nomeItem} (Expirou a $dataExp)", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
+        val perdas = viewModel.desperdicios
+        TituloGrupo("Desperdício", if (perdas.isEmpty()) null else "${perdas.size}")
+        if (perdas.isEmpty()) Text("Ainda não deitaste nada fora por ter passado do prazo.", color = TextSecondary, style = MaterialTheme.typography.bodyLarge)
+        else GrupoLinhas {
+            perdas.take(5).forEachIndexed { i, d ->
+                if (i > 0) LinhaDivisoria()
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Text(d.nomeItem, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("expirou a " + SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(d.dataExpiracao)), color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         Spacer(modifier = Modifier.height(32.dp))
+    }
+}
+
+private fun euros(v: Float) = String.format(Locale.getDefault(), "%.2f €", v)
+
+/** Peças comuns a Gastos e Definições: título de grupo, grupo de linhas e linha que se toca. */
+@Composable
+private fun TituloGrupo(titulo: String, valor: String? = null) {
+    Row(modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(titulo, color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (valor != null) Text(valor, color = AccentStart, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun GrupoLinhas(conteudo: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SurfaceDark), content = conteudo)
+}
+
+@Composable
+private fun LinhaDivisoria() = HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = Color.White.copy(alpha = 0.07f))
+
+@Composable
+private fun LinhaDefinicao(
+    icone: androidx.compose.ui.graphics.vector.ImageVector, titulo: String, detalhe: String?, cor: Color = AccentStart,
+    ativo: Boolean = true, onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = ativo, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(icone, contentDescription = null, tint = cor, modifier = Modifier.size(24.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(titulo, color = if (cor == ErrorColor) ErrorColor else TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+            if (detalhe != null) Text(detalhe, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -3093,180 +3036,97 @@ fun EcraConfiguracoes(viewModel: ArcaViewModel) {
     val contextoApp = LocalContext.current
     val minhasArcas = viewModel.getMinhasArcas()
 
+    var aProcurar by remember { mutableStateOf(false) }
+    var encontrada by remember { mutableStateOf<NovaVersao?>(null) }
+    val scopeAtualizacao = rememberCoroutineScope()
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Sessão: ${viewModel.utilizadorAtualEmail}", color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Button(onClick = { viewModel.logout() }, colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark, contentColor = ErrorColor)) { Text("Sair") }
+        Text("Definições", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
+
+        GrupoLinhas {
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("A tua conta", color = TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+                    Text(viewModel.utilizadorAtualEmail ?: "", color = TextSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TextButton(onClick = { viewModel.logout() }) { Text("Terminar sessão", color = AccentStart, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        CartaoSubscricao(viewModel.utilizadorAtualEmail)
+
+        TituloGrupo("Avisos de validade")
+        GrupoLinhas {
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Avisar antes", color = TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+                    Text("${viewModel.diasAvisoValidade} ${if (viewModel.diasAvisoValidade == 1) "dia" else "dias"} antes de passar do prazo", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                }
+                IconButton(enabled = viewModel.diasAvisoValidade > 1, onClick = { viewModel.guardarDiasAviso(contextoApp, viewModel.diasAvisoValidade - 1) }) { Icon(Icons.Default.Remove, tint = AccentStart, contentDescription = "Menos um dia") }
+                Text("${viewModel.diasAvisoValidade}", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 28.dp))
+                IconButton(enabled = viewModel.diasAvisoValidade < 30, onClick = { viewModel.guardarDiasAviso(contextoApp, viewModel.diasAvisoValidade + 1) }) { Icon(Icons.Default.Add, tint = AccentStart, contentDescription = "Mais um dia") }
+            }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth().border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp)),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                Text("Notificações de Validade", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("O texto fica vermelho quando faltam poucos dias.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Avisar com antecedência:", color = TextSecondary, modifier = Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (viewModel.diasAvisoValidade > 1) viewModel.guardarDiasAviso(contextoApp, viewModel.diasAvisoValidade - 1) }) { Icon(Icons.Default.Remove, tint = AccentStart, contentDescription = null) }
-                        Text("${viewModel.diasAvisoValidade} dias", color = TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.width(50.dp))
-                        IconButton(onClick = { if (viewModel.diasAvisoValidade < 30) viewModel.guardarDiasAviso(contextoApp, viewModel.diasAvisoValidade + 1) }) { Icon(Icons.Default.Add, tint = AccentStart, contentDescription = null) }
+        TituloGrupo("Espaços e partilhas")
+        if (minhasArcas.isEmpty()) Text("Ainda não tens espaços criados.", color = TextSecondary, style = MaterialTheme.typography.bodyLarge)
+        else GrupoLinhas {
+            minhasArcas.forEachIndexed { i, arca ->
+                val minha = arca.criador == viewModel.utilizadorAtualEmail
+                if (i > 0) LinhaDivisoria()
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(when (arca.tipo) { "Frigorífico" -> Icons.Default.Kitchen; "Despensa" -> Icons.Default.Home; else -> Icons.Default.AcUnit }, contentDescription = null, tint = AccentStart, modifier = Modifier.size(24.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(arca.nome, color = TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (!minha) "Partilhado por ${arca.criador}" else if (arca.membros.isNotEmpty() && arca.membros != arca.criador) "Partilhado com ${arca.membros}" else "Só tu",
+                            color = TextSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (minha) IconButton(onClick = { arcaParaPartilhar = arca }) { Icon(Icons.Default.Share, contentDescription = "Partilhar ${arca.nome}", tint = AccentStart) }
+                    IconButton(onClick = { arcaParaApagar = arca }) {
+                        Icon(if (minha) Icons.Default.DeleteOutline else Icons.AutoMirrored.Filled.ExitToApp, contentDescription = if (minha) "Apagar ${arca.nome}" else "Sair de ${arca.nome}", tint = TextSecondary)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        var aProcurar by remember { mutableStateOf(false) }
-        var encontrada by remember { mutableStateOf<NovaVersao?>(null) }
-        val scopeAtualizacao = rememberCoroutineScope()
-        Card(
-            modifier = Modifier.fillMaxWidth().border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp)),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-        ) {
-            Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Versão ${BuildConfig.VERSION_NAME}", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("Atualiza aqui sem perder dados.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        TituloGrupo("Dados e ajuda")
+        GrupoLinhas {
+            LinhaDefinicao(Icons.Default.IosShare, "Exportar o stock", "Envia a lista do que tens, em texto") {
+                val texto = viewModel.gerarTextoInventario()
+                val sendIntent = Intent().apply {
+                    action = Intent.ACTION_SEND
+                    putExtra(Intent.EXTRA_TEXT, texto)
+                    type = "text/plain"
                 }
-                FilledTonalButton(enabled = !aProcurar, onClick = {
-                    aProcurar = true
-                    scopeAtualizacao.launch {
-                        val nova = procurarAtualizacao(); aProcurar = false
-                        if (nova != null) encontrada = nova else Toast.makeText(contextoApp, "Já tens a versão mais recente.", Toast.LENGTH_SHORT).show()
-                    }
-                }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = AccentStart.copy(alpha = 0.16f), contentColor = AccentStart)) {
-                    Text(if (aProcurar) "A procurar…" else "Procurar atualização")
+                try { contextoApp.startActivity(Intent.createChooser(sendIntent, "Exportar Inventário")) } catch (_: Exception) {}
+            }
+            LinhaDivisoria()
+            LinhaDefinicao(Icons.Default.DeleteSweep, "Limpar o desperdício", "Apaga o histórico que aparece nos Gastos") { mostrarConfirmacaoDesperdicio = true }
+            LinhaDivisoria()
+            LinhaDefinicao(Icons.Default.SystemUpdate, if (aProcurar) "A procurar…" else "Procurar atualização", "Tens a versão ${BuildConfig.VERSION_NAME}", ativo = !aProcurar) {
+                aProcurar = true
+                scopeAtualizacao.launch {
+                    val nova = procurarAtualizacao(); aProcurar = false
+                    if (nova != null) encontrada = nova else Toast.makeText(contextoApp, "Já tens a versão mais recente.", Toast.LENGTH_SHORT).show()
                 }
+            }
+            LinhaDivisoria()
+            LinhaDefinicao(Icons.Default.MailOutline, "Ajuda e sugestões", "Escreve-nos se algo falhar ou faltar") {
+                val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                    data = Uri.parse("mailto:suporte@freezerapp.com")
+                    putExtra(Intent.EXTRA_SUBJECT, "Feedback sobre a App Freezer")
+                }
+                try { contextoApp.startActivity(emailIntent) } catch (_: Exception) { Toast.makeText(contextoApp, "Sem app de email instalada.", Toast.LENGTH_SHORT).show() }
             }
         }
         encontrada?.let { DialogoAtualizacao(it) { encontrada = null } }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        CartaoSubscricao(viewModel.utilizadorAtualEmail)
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text("Gestão de Dados", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    val texto = viewModel.gerarTextoInventario()
-                    val sendIntent = Intent().apply {
-                        action = Intent.ACTION_SEND
-                        putExtra(Intent.EXTRA_TEXT, texto)
-                        type = "text/plain"
-                    }
-                    try { contextoApp.startActivity(Intent.createChooser(sendIntent, "Exportar Inventário")) } catch (_: Exception) {}
-                },
-                modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark), border = BorderStroke(1.dp, AccentStart), shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.IosShare, contentDescription = null, tint = AccentStart)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Exportar Stock", color = TextPrimary)
-            }
-
-            Button(
-                onClick = { mostrarConfirmacaoDesperdicio = true },
-                modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark), border = BorderStroke(1.dp, ErrorColor), shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.DeleteForever, contentDescription = null, tint = ErrorColor)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Limpar Perdas", color = ErrorColor)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text("Gerir Partilhas de Espaços", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (minhasArcas.isEmpty()) {
-            Text("Ainda não tens espaços criados.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(max = 250.dp)) {
-                items(minhasArcas) { arca ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().animateContentSize().border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp)),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val iconVector = when(arca.tipo) {
-                                        "Frigorífico" -> Icons.Default.Kitchen
-                                        "Despensa" -> Icons.Default.Home
-                                        else -> Icons.Default.AcUnit
-                                    }
-                                    Icon(imageVector = iconVector, contentDescription = null, tint = AccentStart, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                                    Text(arca.nome, fontWeight = FontWeight.Bold, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                                }
-                                if (arca.criador == viewModel.utilizadorAtualEmail) {
-                                    if (arca.membros.isNotEmpty()) Text("Partilhado com: ${arca.membros}", color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                } else {
-                                    Text("Partilhado por: ${arca.criador}", color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (arca.criador == viewModel.utilizadorAtualEmail) {
-                                    IconButton(onClick = { arcaParaPartilhar = arca }) { Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = AccentStart) }
-                                }
-                                IconButton(onClick = { arcaParaApagar = arca }) {
-                                    Icon(
-                                        imageVector = if (arca.criador == viewModel.utilizadorAtualEmail) Icons.Default.DeleteOutline else Icons.AutoMirrored.Filled.ExitToApp,
-                                        tint = ErrorColor, contentDescription = null
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text("Privacidade e Suporte", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Card(modifier = Modifier.fillMaxWidth().clickable {
-            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                data = Uri.parse("mailto:suporte@freezerapp.com")
-                putExtra(Intent.EXTRA_SUBJECT, "Feedback sobre a App Freezer")
-            }
-            try { contextoApp.startActivity(emailIntent) } catch (_: Exception) { Toast.makeText(contextoApp, "Sem app de email instalada.", Toast.LENGTH_SHORT).show() }
-        }.border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp)), colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(12.dp)) {
-            Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.MailOutline, contentDescription = null, tint = TextPrimary)
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Ajuda e Feedback", color = TextPrimary, fontWeight = FontWeight.Medium)
-                    Text("Reportar um erro ou sugerir funcionalidade", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Card(modifier = Modifier.fillMaxWidth().clickable { mostrarConfirmacaoApagarConta = true }.border(0.5.dp, ErrorColor.copy(alpha = 0.5f), RoundedCornerShape(12.dp)), colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(12.dp)) {
-            Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.PersonRemove, contentDescription = null, tint = ErrorColor)
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Apagar a Minha Conta", color = ErrorColor, fontWeight = FontWeight.Medium)
-                    Text("Remover os teus dados permanentemente", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                }
-            }
+        Spacer(modifier = Modifier.height(28.dp))
+        GrupoLinhas {
+            LinhaDefinicao(Icons.Default.PersonRemove, "Apagar a minha conta", "Remove os teus dados para sempre", cor = ErrorColor) { mostrarConfirmacaoApagarConta = true }
         }
 
         arcaParaApagar?.let { selArcaParaApagar ->
@@ -3508,14 +3368,10 @@ private fun CartaoSubscricao(email: String?) {
         "pagar" -> "Sem subscrição ativa."
         else -> "A confirmar…"
     }
-    Card(
-        modifier = Modifier.fillMaxWidth().border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp)),
-        colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(16.dp)
-    ) {
+    GrupoLinhas {
         Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-            Text("Subscrição", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(texto, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("Subscrição", color = TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+            Text(texto, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
             if (p?.estado == "teste" || p?.estado == "pagar") {
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
