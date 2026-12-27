@@ -66,6 +66,8 @@ class CapturasTest {
             r.onAllNodesWithText(s).onLast().performClick(); passa(); foto("$n-${k + 5}-${s.lowercase().take(4)}")
             if (s == "Compras") {
                 r.onAllNodesWithText("Semana").onFirst().performClick(); passa(); foto("$n-6-lista"); puxa(); passa(); foto("$n-6-lista-b")
+                r.onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(centerX, height * .3f), Offset(centerX, height * .9f), 200) }; passa()
+                r.onAllNodesWithText("Carnes, Continente", substring = true).onFirst().performClick(); passa(); foto("$n-6-lista-c")
                 r.onAllNodesWithText("Modo loja").onFirst().performClick(); passa(); foto("$n-6-loja"); r.onAllNodesWithContentDescription("Voltar às listas").onFirst().performClick(); passa()
             } else { puxa(); passa(); foto("$n-${k + 5}-${s.lowercase().take(4)}-b") }
         }
