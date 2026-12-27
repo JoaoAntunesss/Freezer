@@ -2538,7 +2538,7 @@ fun EcraCompras(viewModel: ArcaViewModel, navController: androidx.navigation.Nav
                             progress = { comprados.toFloat() / itensDestaLista.size }, color = AccentStart, trackColor = BgDark, gapSize = 0.dp, drawStopIndicator = {},
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
                         )
-                        val partilha = if (!minha) "Partilhada por ${lista.criador}" else if (lista.membros.isNotEmpty() && lista.membros != lista.criador) "Partilhada com ${lista.membros}" else ""
+                        val partilha = if (!minha) "Partilhada por ${lista.criador}" else if (lista.membros.isNotEmpty() && lista.membros != lista.criador) "Partilhada com ${outrosMembros(lista.membros, lista.criador)}" else ""
                         if (partilha.isNotEmpty()) Text(partilha, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (isWidgetAtiva) Text("No widget do ecrã inicial", color = AccentStart, style = MaterialTheme.typography.bodySmall)
                     }
@@ -2937,7 +2937,7 @@ fun EcraGastos(viewModel: ArcaViewModel) {
 
         Text(euros(totalGeral), color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displayMedium, maxLines = 1)
         Text(
-            if (totalGeral > 0f) "gastos nas tuas ${minhasListas.size} listas de compras" else "Os preços das listas de compras somam aqui.",
+            if (totalGeral > 0f) if (minhasListas.size == 1) "na tua lista de compras" else "nas tuas ${minhasListas.size} listas de compras" else "Os preços das listas de compras somam aqui.",
             color = TextSecondary, style = MaterialTheme.typography.bodyLarge
         )
 
@@ -2987,6 +2987,9 @@ fun EcraGastos(viewModel: ArcaViewModel) {
         Spacer(modifier = Modifier.height(32.dp))
     }
 }
+
+/** Os outros membros, sem repetir quem criou. */
+private fun outrosMembros(membros: String, criador: String) = membros.split(",").map { it.trim() }.filter { it.isNotEmpty() && it != criador }.joinToString(", ")
 
 private fun euros(v: Float) = String.format(Locale.getDefault(), "%.2f €", v)
 
@@ -3080,7 +3083,7 @@ fun EcraConfiguracoes(viewModel: ArcaViewModel) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(arca.nome, color = TextPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (!minha) "Partilhado por ${arca.criador}" else if (arca.membros.isNotEmpty() && arca.membros != arca.criador) "Partilhado com ${arca.membros}" else "Só tu",
+                            if (!minha) "Partilhado por ${arca.criador}" else if (arca.membros.isNotEmpty() && arca.membros != arca.criador) "Partilhado com ${outrosMembros(arca.membros, arca.criador)}" else "Só tu",
                             color = TextSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
