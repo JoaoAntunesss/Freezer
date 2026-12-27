@@ -47,3 +47,8 @@ Faz Sync do Gradle e compila. Sem a chave, a app funciona, só a IA (voz/foto) m
 - A estrutura dos dados no Firebase não mudou.
 - Corrigido: ao tirar uma unidade dentro de um cesto/prateleira, a janela já não fecha sozinha.
 - Ementas: "Receitas com o que tens". A IA sugere 4 receitas (almoço ou jantar) com os artigos dentro da validade, primeiro os que acabam mais cedo; os expirados ficam de fora. Cada receita mostra o que usa dos teus espaços, o que falta, os passos e se é preciso descongelar. "Pôr na ementa" guarda-a no dia escolhido. Para a IA só vão nomes, categorias, quantidades e dias de validade.
+
+## 1.12 — espaços em 3D
+- O stock abre com a arca, o frigorífico ou a despensa por dentro, em quatro níveis conforme a ocupação (`PainelEspaco.kt`, imagens em `drawable-nodpi`).
+- "Usa primeiro" mostra até três artigos fora do prazo ou quase. O filtro por tipo só aparece com mais de três espaços de tipos diferentes.
+- Nomes por baixo dos ícones e barra de baixo que aguenta a letra grande. Os dados no Firebase não mudaram.
