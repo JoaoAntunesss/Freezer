@@ -2625,7 +2625,7 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
 
     // Foto do talão em resolução completa (antes usava a miniatura da câmara, ~200 px, e a IA não conseguia ler os preços).
     val ficheiroTalao = remember { java.io.File(contextoApp.cacheDir, "talao.jpg") }
-    val uriTalao = remember { androidx.core.content.FileProvider.getUriForFile(contextoApp, "${contextoApp.packageName}.fileprovider", ficheiroTalao) }
+    val uriTalao by remember { lazy { androidx.core.content.FileProvider.getUriForFile(contextoApp, "${contextoApp.packageName}.fileprovider", ficheiroTalao) } }
     val launcherFotoTalao = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) {
             val limites = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
