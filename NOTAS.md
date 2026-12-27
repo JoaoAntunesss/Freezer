@@ -52,3 +52,8 @@ Faz Sync do Gradle e compila. Sem a chave, a app funciona, só a IA (voz/foto) m
 - O stock abre com a arca, o frigorífico ou a despensa por dentro, em quatro níveis conforme a ocupação (`PainelEspaco.kt`, imagens em `drawable-nodpi`).
 - "Usa primeiro" mostra até três artigos fora do prazo ou quase. O filtro por tipo só aparece com mais de três espaços de tipos diferentes.
 - Nomes por baixo dos ícones e barra de baixo que aguenta a letra grande. Os dados no Firebase não mudaram.
+
+## 1.13 — ementas, compras, gastos e definições mais simples
+- Ementas: o mês aparece inteiro, muda-se com as setas, e cada refeição tem as ações com nome.
+- Compras: tocar na lista abre-a; partilhar, widget e apagar estão nos três pontos. Dentro da lista, "Modo loja" mostra só os artigos.
+- Gastos: total em grande e barras por espaço. Definições: opções agrupadas e explicadas.
