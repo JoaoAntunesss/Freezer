@@ -2670,7 +2670,7 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
             FilterChip(
                 selected = modoSupermercado,
                 onClick = { modoSupermercado = !modoSupermercado },
-                label = { Text(if (modoSupermercado) "Sair do modo loja" else "Modo loja", maxLines = 1) },
+                label = { Text(if (modoSupermercado) "Sair da loja" else "Modo loja", maxLines = 1) },
                 modifier = Modifier.heightIn(min = 40.dp),
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = SurfaceDark, labelColor = TextPrimary)
             )
