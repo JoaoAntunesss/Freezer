@@ -510,6 +510,23 @@ class ArcaViewModel : ViewModel() {
             }
     }
 
+    /** Contas criadas pela AW para quem não usa conta Google. Devolve a mensagem de erro, ou null se entrou. */
+    fun autenticarComUtilizador(utilizador: String, palavra: String, onResult: (String?) -> Unit) {
+        val email = emailDeUtilizador(utilizador) ?: return onResult("Esse utilizador não é válido. Para contas Gmail usa o botão Continuar com o Google.")
+        auth.signInWithEmailAndPassword(email, palavra).addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                utilizadorAtualEmail = auth.currentUser?.email
+                ouvirRealtimeDatabase()
+                onResult(null)
+            } else onResult(when (task.exception) {
+                is com.google.firebase.FirebaseNetworkException -> "Sem ligação à internet. Tenta outra vez."
+                is com.google.firebase.FirebaseTooManyRequestsException -> "Demasiadas tentativas. Espera uns minutos e tenta outra vez."
+                is com.google.firebase.auth.FirebaseAuthException -> "Utilizador ou palavra-passe errados."
+                else -> "Não deu para entrar. Tenta outra vez."
+            })
+        }
+    }
+
     fun logout() {
         pararListeners()
         todosItens = emptyList()
@@ -1247,6 +1264,53 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** "ana" ou "ana@awdigital.pt"; outros domínios entram com o Google. */
+fun emailDeUtilizador(utilizador: String): String? {
+    val u = utilizador.trim().lowercase().removeSuffix("@awdigital.pt")
+    return if (u.matches(Regex("[a-z0-9](?:[a-z0-9._-]{0,28}[a-z0-9])?"))) "$u@awdigital.pt" else null
+}
+
+/** Fica fechada, para a maioria continuar a entrar com um toque no Google. */
+@Composable
+private fun EntradaUtilizador(viewModel: ArcaViewModel) {
+    var aberta by rememberSaveable { mutableStateOf(false) }
+    var utilizador by rememberSaveable { mutableStateOf("") }
+    var palavra by remember { mutableStateOf("") }
+    var ver by remember { mutableStateOf(false) }
+    var aEntrar by remember { mutableStateOf(false) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    if (!aberta) {
+        TextButton(onClick = { aberta = true }, modifier = Modifier.fillMaxWidth()) { Text("Entrar com utilizador e palavra-passe", color = TextPrimary) }
+        return
+    }
+    val pronto = utilizador.isNotBlank() && palavra.length >= 6 && !aEntrar
+    val entrar = {
+        if (pronto) {
+            aEntrar = true; erro = null
+            viewModel.autenticarComUtilizador(utilizador, palavra) { aEntrar = false; erro = it }
+        }
+    }
+    OutlinedTextField(
+        value = utilizador, onValueChange = { utilizador = it; erro = null }, enabled = !aEntrar, singleLine = true,
+        label = { Text("Utilizador", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Next)
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    OutlinedTextField(
+        value = palavra, onValueChange = { palavra = it; erro = null }, enabled = !aEntrar, singleLine = true,
+        label = { Text("Palavra-passe", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
+        visualTransformation = if (ver) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        trailingIcon = { TextButton(onClick = { ver = !ver }) { Text(if (ver) "Esconder" else "Mostrar", color = AccentStart) } },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { entrar() })
+    )
+    erro?.let { Spacer(modifier = Modifier.height(8.dp)); Text(it, color = ErrorColor, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth()) }
+    Spacer(modifier = Modifier.height(12.dp))
+    OutlinedButton(onClick = { entrar() }, enabled = pronto, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text(if (aEntrar) "A entrar…" else "Entrar", fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 fun EcraLogin(viewModel: ArcaViewModel) {
     val context = LocalContext.current
@@ -1254,7 +1318,7 @@ fun EcraLogin(viewModel: ArcaViewModel) {
     Box(
         modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AccentStart.copy(alpha = 0.16f), BgDark, BgDark), endY = 1400f))
     ) {
-    Column(modifier = Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).heightIn(min = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(
             modifier = Modifier.size(112.dp).clip(RoundedCornerShape(32.dp)).background(SurfaceDark).border(1.dp, AestheticGradient, RoundedCornerShape(32.dp)),
             contentAlignment = Alignment.Center
@@ -1294,6 +1358,8 @@ fun EcraLogin(viewModel: ArcaViewModel) {
                 }
             }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        EntradaUtilizador(viewModel)
     }
     }
 }
