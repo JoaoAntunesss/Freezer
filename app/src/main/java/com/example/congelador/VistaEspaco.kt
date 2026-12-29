@@ -2,7 +2,6 @@ package com.example.congelador
 
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,13 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,30 +52,21 @@ private suspend fun fotoDoProduto(codigo: String): ImageBitmap? = withContext(Di
     } catch (_: Exception) { null } // sem internet: fica o desenho e tenta outra vez mais tarde
 }
 
-/** Embalagem desenhada, para artigos sem foto. A forma depende da categoria. */
-@Composable
-private fun Embalagem(categoria: String, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        fun bloco(x: Float, y: Float, lw: Float, lh: Float, cor: Color, raio: Float = 0.08f) =
-            drawRoundRect(cor, Offset(w * x, h * y), Size(w * lw, h * lh), CornerRadius(w * raio))
-        val rotulo = Color.White.copy(alpha = 0.85f)
-        when (categoria) {
-            "Bebidas" -> { bloco(0.42f, 0.02f, 0.16f, 0.22f, Color(0xFF1D4ED8)); bloco(0.30f, 0.20f, 0.40f, 0.80f, Color(0xFF3B82F6), 0.14f); bloco(0.30f, 0.50f, 0.40f, 0.24f, rotulo, 0f) }
-            "Carnes" -> { bloco(0.04f, 0.38f, 0.92f, 0.56f, Color(0xFFE2E8F0)); bloco(0.12f, 0.46f, 0.76f, 0.40f, Color(0xFFDC6B6B), 0.18f); bloco(0.52f, 0.56f, 0.28f, 0.20f, rotulo) }
-            "Peixe" -> { bloco(0.08f, 0.18f, 0.84f, 0.78f, Color(0xFF38BDF8), 0.14f); drawOval(rotulo, Offset(w * 0.22f, h * 0.45f), Size(w * 0.44f, h * 0.26f)); bloco(0.62f, 0.48f, 0.14f, 0.20f, rotulo) }
-            "Legumes" -> { bloco(0.12f, 0.14f, 0.76f, 0.82f, Color(0xFF4D9F4A), 0.16f); bloco(0.12f, 0.14f, 0.76f, 0.09f, Color(0xFF2F6B2E), 0f); drawCircle(rotulo, w * 0.20f, Offset(w * 0.5f, h * 0.60f)) }
-            "Enlatados" -> { bloco(0.18f, 0.30f, 0.64f, 0.66f, Color(0xFF94A3B8), 0.10f); bloco(0.18f, 0.44f, 0.64f, 0.34f, Color(0xFFD97706), 0f); bloco(0.14f, 0.26f, 0.72f, 0.07f, Color(0xFF64748B), 0.04f) }
-            "Massas e Arroz" -> { bloco(0.20f, 0.08f, 0.60f, 0.88f, Color(0xFFFDE68A), 0.10f); bloco(0.20f, 0.08f, 0.60f, 0.16f, Color(0xFF1D4ED8), 0.04f); bloco(0.28f, 0.42f, 0.44f, 0.30f, rotulo) }
-            "Mercearia" -> { bloco(0.22f, 0.20f, 0.56f, 0.76f, Color(0xFFB45309), 0.14f); bloco(0.30f, 0.12f, 0.40f, 0.12f, Color(0xFF78350F), 0.06f); bloco(0.28f, 0.46f, 0.44f, 0.26f, rotulo) }
-            "Pequeno-almoço" -> { bloco(0.16f, 0.06f, 0.68f, 0.90f, Color(0xFFF59E0B), 0.06f); drawCircle(rotulo, w * 0.16f, Offset(w * 0.5f, h * 0.48f)) }
-            "Snacks" -> { bloco(0.12f, 0.24f, 0.76f, 0.70f, Color(0xFFEF4444), 0.20f); bloco(0.12f, 0.24f, 0.76f, 0.08f, Color(0xFFB91C1C), 0f); bloco(0.30f, 0.46f, 0.40f, 0.22f, rotulo) }
-            "Limpeza" -> { bloco(0.42f, 0.04f, 0.16f, 0.18f, Color(0xFF16A34A)); bloco(0.24f, 0.18f, 0.52f, 0.78f, Color(0xFF22C55E), 0.18f); bloco(0.32f, 0.48f, 0.36f, 0.22f, rotulo) }
-            "Pratos Prontos" -> { bloco(0.06f, 0.24f, 0.88f, 0.70f, Color(0xFFE08A2E)); bloco(0.14f, 0.34f, 0.72f, 0.26f, rotulo) }
-            else -> { bloco(0.16f, 0.14f, 0.68f, 0.14f, Color(0xFF64748B)); bloco(0.20f, 0.28f, 0.60f, 0.68f, Color(0xFFA78BFA), 0.14f); bloco(0.28f, 0.48f, 0.44f, 0.24f, rotulo) }
-        }
-    }
+/** Imagem de uma embalagem, para artigos sem foto. Depende da categoria. */
+private fun embalagem(categoria: String): Int = when (categoria) {
+    "Bebidas" -> R.drawable.emb_bebidas
+    "Carnes" -> R.drawable.emb_carnes
+    "Peixe" -> R.drawable.emb_peixe
+    "Legumes" -> R.drawable.emb_legumes
+    "Lacticínios", "Laticínios" -> R.drawable.emb_lacteos
+    "Enlatados" -> R.drawable.emb_enlatados
+    "Massas e Arroz" -> R.drawable.emb_massas
+    "Mercearia" -> R.drawable.emb_mercearia
+    "Pequeno-almoço" -> R.drawable.emb_pequeno
+    "Snacks" -> R.drawable.emb_snacks
+    "Limpeza" -> R.drawable.emb_limpeza
+    "Pratos Prontos" -> R.drawable.emb_prontos
+    else -> R.drawable.emb_geral
 }
 
 private val Tinta = Color(0xFF0F172A)
@@ -96,7 +84,7 @@ private fun Produto(item: ItemArca, diasAviso: Int, modifier: Modifier = Modifie
         Box(Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(14.dp)).background(if (foto != null) Color.White else Color.White.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
             val imagem = foto
             if (imagem != null) Image(imagem, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp))
-            else Embalagem(item.categoria, Modifier.size(46.dp))
+            else Image(painterResource(embalagem(item.categoria)), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(58.dp))
             if (item.quantidade > 1) Text("${item.quantidade}", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(BgDark, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
         }

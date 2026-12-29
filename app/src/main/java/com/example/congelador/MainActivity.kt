@@ -1245,6 +1245,16 @@ class MainActivity : ComponentActivity() {
     // muda sempre que a app volta ao ecrã (por exemplo, depois de pagar no navegador) para voltar a ver o plano
     private val retomar = mutableStateOf(0)
 
+    override fun onStart() {
+        super.onStart()
+        Ajuda.entrou()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Ajuda.saiu()
+    }
+
     override fun onResume() {
         super.onResume()
         retomar.value = retomar.value + 1
@@ -3101,6 +3111,7 @@ fun EcraConfiguracoes(viewModel: ArcaViewModel) {
     var emailPartilha by rememberSaveable { mutableStateOf("") }
     var arcaParaPartilhar by remember { mutableStateOf<Arca?>(null) }
     var mostrarConfirmacaoDesperdicio by rememberSaveable { mutableStateOf(false) }
+    var mostrarAjuda by rememberSaveable { mutableStateOf(false) }
     var mostrarConfirmacaoApagarConta by rememberSaveable { mutableStateOf(false) }
     var arcaParaApagar by remember { mutableStateOf<Arca?>(null) }
 
@@ -3186,13 +3197,10 @@ fun EcraConfiguracoes(viewModel: ArcaViewModel) {
             }
             LinhaDivisoria()
             LinhaDefinicao(Icons.Default.MailOutline, "Ajuda e sugestões", "Escreve-nos se algo falhar ou faltar") {
-                val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                    data = Uri.parse("mailto:suporte@freezerapp.com")
-                    putExtra(Intent.EXTRA_SUBJECT, "Feedback sobre a App Freezer")
-                }
-                try { contextoApp.startActivity(emailIntent) } catch (_: Exception) { Toast.makeText(contextoApp, "Sem app de email instalada.", Toast.LENGTH_SHORT).show() }
+                mostrarAjuda = true
             }
         }
+        if (mostrarAjuda) AjudaDialogo(viewModel.utilizadorAtualEmail) { mostrarAjuda = false }
         encontrada?.let { DialogoAtualizacao(it) { encontrada = null } }
 
         Spacer(modifier = Modifier.height(28.dp))
