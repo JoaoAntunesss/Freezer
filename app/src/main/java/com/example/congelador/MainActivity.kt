@@ -3133,14 +3133,6 @@ fun EcraConfiguracoes(viewModel: ArcaViewModel) {
                 }
                 TextButton(onClick = { viewModel.logout() }) { Text("Terminar sessão", color = AccentStart, fontWeight = FontWeight.SemiBold) }
             }
-            LinhaDivisoria()
-            LinhaDefinicao(Icons.Default.MailOutline, "Ajuda e sugestões", "Escreve-nos se algo falhar ou faltar") {
-                val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                    data = Uri.parse("mailto:suporte@freezerapp.com")
-                    putExtra(Intent.EXTRA_SUBJECT, "Feedback sobre a App Freezer")
-                }
-                try { contextoApp.startActivity(emailIntent) } catch (_: Exception) { Toast.makeText(contextoApp, "Sem app de email instalada.", Toast.LENGTH_SHORT).show() }
-            }
         }
         Spacer(modifier = Modifier.height(12.dp))
         CartaoSubscricao(viewModel.utilizadorAtualEmail)

@@ -77,7 +77,7 @@ object Ajuda {
         val falhou = "Não deu para enviar. Confirma a internet e tenta outra vez."
         try {
             val corpo = JSONObject().put("texto", texto).put("contacto", contacto).put("dev", id(ctx)).put(
-                "diag", JSONObject().pu"app".put("aparelho", aparelho).put("android", Build.VERSION.RELEASE)
+                "diag", JSONObject().put("app", "Freezer ${BuildConfig.VERSION_NAME}").put("aparelho", aparelho).put("android", Build.VERSION.RELEASE)
             )
             val tok = token()
             val c = (URL(API + "playerSuporte?app=freezer").openConnection() as HttpURLConnection).apply {
