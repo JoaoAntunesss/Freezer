@@ -47,3 +47,17 @@ Faz Sync do Gradle e compila. Sem a chave, a app funciona, só a IA (voz/foto) m
 - A estrutura dos dados no Firebase não mudou.
 - Corrigido: ao tirar uma unidade dentro de um cesto/prateleira, a janela já não fecha sozinha.
 - Ementas: "Receitas com o que tens". A IA sugere 4 receitas (almoço ou jantar) com os artigos dentro da validade, primeiro os que acabam mais cedo; os expirados ficam de fora. Cada receita mostra o que usa dos teus espaços, o que falta, os passos e se é preciso descongelar. "Pôr na ementa" guarda-a no dia escolhido. Para a IA só vão nomes, categorias, quantidades e dias de validade.
+
+## 1.12 — espaços em 3D
+- O stock abre com a arca, o frigorífico ou a despensa por dentro, em quatro níveis conforme a ocupação (`PainelEspaco.kt`, imagens em `drawable-nodpi`).
+- "Usa primeiro" mostra até três artigos fora do prazo ou quase. O filtro por tipo só aparece com mais de três espaços de tipos diferentes.
+- Nomes por baixo dos ícones e barra de baixo que aguenta a letra grande. Os dados no Firebase não mudaram.
+
+## 1.13 — ementas, compras, gastos e definições mais simples
+- Ementas: o mês aparece inteiro, muda-se com as setas, e cada refeição tem as ações com nome.
+- Compras: tocar na lista abre-a; partilhar, widget e apagar estão nos três pontos. Dentro da lista, "Modo loja" mostra só os artigos.
+- Gastos: total em grande e barras por espaço. Definições: opções agrupadas e explicadas.
+
+## 1.14 — entrar com utilizador e palavra-passe
+- Além do Google, quem tem uma conta @awdigital.pt criada no painel da AW entra com o utilizador e a palavra-passe. As contas Google não mudam.
+- As regras (`database.rules.json`) têm `LISTA_KAIZEN` no lugar dos emails da equipa, que não ficam no repositório. Antes de publicar as regras, troca pela lista que está ativa no Firebase.

@@ -79,7 +79,7 @@
       }
     },
     "historico_precos": {
-      ".read": "auth != null",
+      ".read": "auth != null && auth.token.email_verified === true",
       "$id": {
         ".write": "auth != null && auth.token.email_verified === true",
         ".validate": "newData.hasChildren(['nomeProduto', 'preco', 'loja']) && newData.child('nomeProduto').val().length <= 120 && newData.child('loja').val().length <= 80 && newData.child('preco').isNumber()"
@@ -98,8 +98,8 @@
       }
     },
     "$outro": {
-      ".read": "auth != null && $outro.beginsWith('kaizen_')",
-      ".write": "auth != null && $outro.beginsWith('kaizen_')"
+      ".read": "auth != null && auth.token.email_verified === true && $outro.beginsWith('kaizen_') && auth.token.email.toLowerCase().matches(/^(LISTA_KAIZEN)$/)",
+      ".write": "auth != null && auth.token.email_verified === true && $outro.beginsWith('kaizen_') && auth.token.email.toLowerCase().matches(/^(LISTA_KAIZEN)$/)"
     }
   }
 }
