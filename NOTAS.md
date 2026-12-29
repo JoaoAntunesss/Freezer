@@ -57,3 +57,7 @@ Faz Sync do Gradle e compila. Sem a chave, a app funciona, só a IA (voz/foto) m
 - Ementas: o mês aparece inteiro, muda-se com as setas, e cada refeição tem as ações com nome.
 - Compras: tocar na lista abre-a; partilhar, widget e apagar estão nos três pontos. Dentro da lista, "Modo loja" mostra só os artigos.
 - Gastos: total em grande e barras por espaço. Definições: opções agrupadas e explicadas.
+
+## 1.14 — entrar com utilizador e palavra-passe
+- Além do Google, quem tem uma conta @awdigital.pt criada no painel da AW entra com o utilizador e a palavra-passe. As contas Google não mudam.
+- As regras (`database.rules.json`) têm `LISTA_KAIZEN` no lugar dos emails da equipa, que não ficam no repositório. Antes de publicar as regras, troca pela lista que está ativa no Firebase.
