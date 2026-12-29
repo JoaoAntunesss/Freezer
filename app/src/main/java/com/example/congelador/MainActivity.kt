@@ -1284,20 +1284,22 @@ private fun EntradaUtilizador(viewModel: ArcaViewModel) {
         return
     }
     val pronto = utilizador.isNotBlank() && palavra.length >= 6 && !aEntrar
+    val foco = androidx.compose.ui.platform.LocalFocusManager.current
     val entrar = {
         if (pronto) {
+            foco.clearFocus()
             aEntrar = true; erro = null
             viewModel.autenticarComUtilizador(utilizador, palavra) { aEntrar = false; erro = it }
         }
     }
     OutlinedTextField(
-        value = utilizador, onValueChange = { utilizador = it; erro = null }, enabled = !aEntrar, singleLine = true,
+        value = utilizador, onValueChange = { utilizador = it; erro = null }, readOnly = aEntrar, singleLine = true,
         label = { Text("Utilizador", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Next)
     )
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedTextField(
-        value = palavra, onValueChange = { palavra = it; erro = null }, enabled = !aEntrar, singleLine = true,
+        value = palavra, onValueChange = { palavra = it; erro = null }, readOnly = aEntrar, singleLine = true,
         label = { Text("Palavra-passe", color = TextSecondary) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
         visualTransformation = if (ver) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
         trailingIcon = { TextButton(onClick = { ver = !ver }) { Text(if (ver) "Esconder" else "Mostrar", color = AccentStart) } },
