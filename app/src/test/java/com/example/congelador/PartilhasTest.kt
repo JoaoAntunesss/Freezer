@@ -51,3 +51,30 @@ class PesoEVersaoTest {
         assertFalse(versaoMaisRecente("1.9", "1.10"))
     }
 }
+
+class MoverTest {
+    private val arroz = ItemArca(id = "a", arcaId = "arca", nome = "Arroz", quantidade = 9, categoria = "Carnes", dataValidade = 5L)
+    private val despensa = Arca(id = "d", tipo = "Despensa")
+
+    @Test fun moveTudo() {
+        val r = moverArtigo(arroz, despensa, 9)
+        assertEquals(listOf(arroz.copy(arcaId = "d", categoria = "Geral")), r)
+    }
+
+    @Test fun moveParte() {
+        val (fica, vai) = moverArtigo(arroz, despensa, 2)
+        assertEquals(arroz.copy(quantidade = 7), fica)
+        assertEquals("d", vai.arcaId); assertEquals(2, vai.quantidade); assertEquals(5L, vai.dataValidade)
+        assertTrue(vai.id != fica.id)
+    }
+
+    @Test fun nuncaPerdeUnidades() {
+        for (q in -1..12) assertEquals(9, moverArtigo(arroz, despensa, q).sumOf { it.quantidade })
+    }
+
+    @Test fun mantemCategoriaQueExiste() = assertEquals("Bebidas", categoriaPara("Bebidas", "Despensa"))
+
+    @Test fun esperaCresceAteUmMinuto() {
+        assertEquals(1000L, esperaParaRepetir(0)); assertEquals(4000L, esperaParaRepetir(2)); assertEquals(60_000L, esperaParaRepetir(99))
+    }
+}

@@ -833,9 +833,22 @@ class ArcaViewModel : ViewModel() {
         rtdb.child("listas_compras").child(listaId).child("valorGlobal").setValue(valor)
     }
 
-    fun adicionarItem(item: ItemArca) { rtdb.child("itens_arca").child(item.id).setValue(item) }
-    fun atualizarItemArca(item: ItemArca) { rtdb.child("itens_arca").child(item.id).setValue(item) }
-    fun removerItem(item: ItemArca) { rtdb.child("itens_arca").child(item.id).removeValue() }
+    /** Mensagem para mostrar quando o servidor recusa gravar; sem ela o artigo desaparecia sem explicação. */
+    var avisoGravar by mutableStateOf<String?>(null)
+
+    private fun gravarArtigos(mudancas: Map<String, Any?>, oQue: String) {
+        rtdb.child("itens_arca").updateChildren(mudancas).addOnFailureListener {
+            avisoGravar = "Não deu para $oQue. Confirma se ainda tens acesso a este espaço, ou termina a sessão e volta a entrar."
+        }.addOnSuccessListener { ouvinteItens.confirmar() }
+    }
+
+    fun adicionarItem(item: ItemArca) = gravarArtigos(mapOf(item.id to item), "guardar ${item.nome}")
+    fun atualizarItemArca(item: ItemArca) = gravarArtigos(mapOf(item.id to item), "atualizar ${item.nome}")
+    fun removerItem(item: ItemArca) = gravarArtigos(mapOf(item.id to null), "retirar ${item.nome}")
+
+    /** Passa [quantidade] unidades para outro espaço; o resto, se houver, fica onde estava. */
+    fun moverItem(item: ItemArca, destino: Arca, quantidade: Int) =
+        gravarArtigos(moverArtigo(item, destino, quantidade).associateBy { it.id }, "mover ${item.nome}")
 
     fun criarListaCompras(nome: String): String {
         val formatoData = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
@@ -1192,7 +1205,7 @@ private fun EstadoVazio(icone: androidx.compose.ui.graphics.vector.ImageVector, 
 
 /** Cartão de um artigo: faixa de estado, etiquetas, contador -/+ e menu. */
 @Composable
-private fun CartaoArtigo(item: ItemArca, expirou: Boolean, expiraBreve: Boolean, onMenos: () -> Unit, onMais: () -> Unit, onEditar: () -> Unit, onApagar: () -> Unit, onDeitarFora: () -> Unit = {}) {
+private fun CartaoArtigo(item: ItemArca, expirou: Boolean, expiraBreve: Boolean, onMenos: () -> Unit, onMais: () -> Unit, onEditar: () -> Unit, onApagar: () -> Unit, onDeitarFora: () -> Unit = {}, onMover: (() -> Unit)? = null) {
     val estado = when {
         expirou -> ErrorColor
         expiraBreve -> WarnColor
@@ -1233,6 +1246,7 @@ private fun CartaoArtigo(item: ItemArca, expirou: Boolean, expiraBreve: Boolean,
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Mais opções", tint = TextSecondary) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = SurfaceHigh) {
                     DropdownMenuItem(text = { Text("Editar", color = TextPrimary) }, leadingIcon = { Icon(Icons.Default.Edit, null, tint = AccentStart) }, onClick = { menu = false; onEditar() })
+                    if (onMover != null) DropdownMenuItem(text = { Text("Mover para outro espaço", color = TextPrimary) }, leadingIcon = { Icon(Icons.Default.MoveToInbox, null, tint = AccentStart) }, onClick = { menu = false; onMover() })
                     if (item.dataValidade != null) DropdownMenuItem(text = { Text("Deitar fora (desperdício)", color = WarnColor) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = WarnColor) }, onClick = { menu = false; onDeitarFora() })
                     DropdownMenuItem(text = { Text("Apagar", color = ErrorColor) }, leadingIcon = { Icon(Icons.Default.DeleteOutline, null, tint = ErrorColor) }, onClick = { menu = false; onApagar() })
                 }
@@ -1425,6 +1439,10 @@ fun AppNavegacao(viewModel: ArcaViewModel) {
             launchSingleTop = true
             restoreState = true
         })
+    }
+
+    LaunchedEffect(viewModel.avisoGravar) {
+        viewModel.avisoGravar?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); viewModel.avisoGravar = null }
     }
 
     var novaVersao by remember { mutableStateOf<NovaVersao?>(null) }
@@ -1716,6 +1734,8 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
     var vistaDesenho by rememberSaveable { mutableStateOf(true) }
     var itemUsado by remember { mutableStateOf<ItemArca?>(null) }
     var itemParaApagar by remember { mutableStateOf<ItemArca?>(null) }
+    var itemParaMover by remember { mutableStateOf<ItemArca?>(null) }
+    var qtdMover by remember { mutableIntStateOf(1) }
     var novoNomeEditado by rememberSaveable { mutableStateOf("") }
     var novoPrecoEditado by rememberSaveable { mutableStateOf("") }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1941,6 +1961,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                             onMais = { itemUsado = null; viewModel.atualizarItemArca(item.copy(quantidade = item.quantidade + 1)) },
                             onEditar = { editarArtigo(item) },
                             onApagar = { itemUsado = null; itemParaApagar = item },
+                            onMover = if (todasArcas.size > 1) ({ itemUsado = null; itemParaMover = item; qtdMover = item.quantidade }) else null,
                             onDeitarFora = { itemUsado = null; viewModel.deitarFora(item); Toast.makeText(contextoApp, "${item.nome} registado como desperdício.", Toast.LENGTH_SHORT).show() }
                         )
                     }
@@ -2166,7 +2187,9 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                 },
                 confirmButton = {
                     Button(onClick = {
-                        if (nomeItem.isNotBlank() && arcaAtual != null) {
+                        if (nomeItem.isBlank()) Toast.makeText(contextoApp, "Escreve o nome do artigo para o guardar.", Toast.LENGTH_SHORT).show()
+                        else if (arcaAtual == null) Toast.makeText(contextoApp, "Escolhe primeiro um espaço.", Toast.LENGTH_SHORT).show()
+                        else {
                             val (pesoLido, unidadeLida) = lerPeso(pesoItem, unidadePesoItem)
                             val categoriaFinal = if (categoriaItem in categoriasDe(arcaAtual.tipo)) categoriaItem else "Geral"
                             viewModel.adicionarItem(ItemArca(arcaId = arcaAtual.id, nome = nomeItem, quantidade = (qtdItem.toIntOrNull() ?: 1).coerceAtLeast(1), litrosVolume = numero(litrosItem), dataValidade = dataSelecionada, categoria = categoriaFinal, preco = numero(precoItemStock), codigoBarras = codigoBarrasItem.ifBlank { null }, pesoUnidade = pesoLido?.takeIf { it > 0f }, unidadePeso = unidadeLida, foto = fotoItem))
@@ -2215,6 +2238,38 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                     }, colors = ButtonDefaults.buttonColors(containerColor = AccentStart, contentColor = BgDark)) { Text("Atualizar") }
                 },
                 dismissButton = { TextButton(onClick = { itemParaEditar = null; dataSelecionada = null }) { Text("Cancelar", color = TextSecondary) } }
+            )
+        }
+
+        itemParaMover?.let { mover ->
+            AlertDialog(
+                onDismissRequest = { itemParaMover = null }, containerColor = SurfaceDark,
+                title = { Text("Mover ${mover.nome}", color = TextPrimary, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (mover.quantidade > 1) Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Quantas", color = TextSecondary, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { qtdMover-- }, enabled = qtdMover > 1) { Icon(Icons.Default.Remove, contentDescription = "Mover menos uma", tint = TextPrimary) }
+                            Text("$qtdMover de ${mover.quantidade}", color = TextPrimary, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { qtdMover++ }, enabled = qtdMover < mover.quantidade) { Icon(Icons.Default.Add, contentDescription = "Mover mais uma", tint = AccentStart) }
+                        }
+                        Text("Para onde?", color = TextSecondary)
+                        todasArcas.filter { it.id != mover.arcaId }.forEach { destino ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(BgDark).clickable {
+                                    viewModel.moverItem(mover, destino, qtdMover)
+                                    Toast.makeText(contextoApp, "${mover.nome} passou para ${destino.nome}.", Toast.LENGTH_SHORT).show()
+                                    itemParaMover = null
+                                }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(when (destino.tipo) { "Frigorífico" -> Icons.Default.Kitchen; "Despensa" -> Icons.Default.Home; else -> Icons.Default.AcUnit }, contentDescription = null, tint = AccentStart, modifier = Modifier.size(20.dp))
+                                Text(destino.nome, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { itemParaMover = null }) { Text("Cancelar", color = TextSecondary) } }
             )
         }
 
@@ -2697,7 +2752,7 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
     var editPreco by rememberSaveable { mutableStateOf("") }
     var editLoja by rememberSaveable { mutableStateOf("") }
 
-    var itemParaTransferir by remember { mutableStateOf<ItemCompra?>(null) }
+    var paraGuardar by remember { mutableStateOf(listOf<ItemCompra>()) }
     val contextoApp = LocalContext.current
     val lojasPortuguesas = listOf("Continente", "Pingo Doce", "Mercadona", "Lidl", "Auchan", "Makro", "Aldi", "El Corte Inglés", "Froiz", "Outra")
 
@@ -2837,10 +2892,11 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
             Text(if (desta.isEmpty()) "Artigos" else "${desta.count { it.comprado }} de ${desta.size} comprados", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             val compradosAgora = viewModel.itensCompra.filter { it.listaId == listaRealId && it.comprado }
             if (compradosAgora.isNotEmpty()) {
+                TextButton(onClick = { paraGuardar = compradosAgora }) { Text("Guardar em casa", color = AccentStart) }
                 TextButton(onClick = {
                     compradosAgora.forEach { viewModel.apagarCompra(it) }
                     Toast.makeText(contextoApp, "${compradosAgora.size} artigo(s) removido(s).", Toast.LENGTH_SHORT).show()
-                }) { Text("Limpar comprados", color = AccentStart) }
+                }) { Text("Limpar", color = AccentStart) }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -2887,7 +2943,7 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
                                     Icon(imageVector = Icons.Default.Edit, contentDescription = "Editar ${item.nome}", tint = AccentStart)
                                 }
                                 if (item.comprado) {
-                                    IconButton(onClick = { itemParaTransferir = item }) { Icon(imageVector = Icons.Default.MoveToInbox, contentDescription = "Guardar ${item.nome} num espaço", tint = AccentStart) }
+                                    IconButton(onClick = { paraGuardar = listOf(item) }) { Icon(imageVector = Icons.Default.MoveToInbox, contentDescription = "Guardar ${item.nome} num espaço", tint = AccentStart) }
                                 }
                                 IconButton(onClick = { viewModel.apagarCompra(item) }) { Icon(imageVector = Icons.Default.Close, contentDescription = "Tirar ${item.nome}", tint = TextSecondary) }
                             }
@@ -2955,20 +3011,22 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
             )
         }
 
-        itemParaTransferir?.let { selItemParaTransferir ->
+        if (paraGuardar.isNotEmpty()) {
             val minhasArcas = viewModel.getMinhasArcas()
             AlertDialog(
-                onDismissRequest = { itemParaTransferir = null }, containerColor = SurfaceDark,
-                title = { Text("Guardar onde?", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                onDismissRequest = { paraGuardar = emptyList() }, containerColor = SurfaceDark,
+                title = { Text(if (paraGuardar.size == 1) "Guardar onde?" else "Guardar ${paraGuardar.size} artigos onde?", color = TextPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     if (minhasArcas.isEmpty()) { Text("Não tens equipamentos criados.", color = TextSecondary) } else {
                         LazyColumn(modifier = Modifier.height(200.dp)) {
                             items(minhasArcas) { arca ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().clickable {
-                                        viewModel.adicionarItem(ItemArca(arcaId = arca.id, nome = selItemParaTransferir.nome, quantidade = selItemParaTransferir.quantidade.toIntOrNull() ?: 1, categoria = selItemParaTransferir.categoria, preco = selItemParaTransferir.preco))
-                                        Toast.makeText(contextoApp, "Transferido para ${arca.nome}", Toast.LENGTH_SHORT).show()
-                                        itemParaTransferir = null
+                                        paraGuardar.forEach { c ->
+                                            viewModel.adicionarItem(ItemArca(arcaId = arca.id, nome = c.nome, quantidade = (c.quantidade.trim().toIntOrNull() ?: 1).coerceAtLeast(1), categoria = categoriaPara(c.categoria, arca.tipo), preco = c.preco))
+                                        }
+                                        Toast.makeText(contextoApp, "Guardado em ${arca.nome}.", Toast.LENGTH_SHORT).show()
+                                        paraGuardar = emptyList()
                                     }.padding(vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -2984,7 +3042,7 @@ fun EcraDetalheLista(navController: androidx.navigation.NavController, viewModel
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { itemParaTransferir = null }) { Text("Cancelar", color = TextSecondary) } }
+                confirmButton = { TextButton(onClick = { paraGuardar = emptyList() }) { Text("Cancelar", color = TextSecondary) } }
             )
         }
         Spacer(modifier = Modifier.height(32.dp))

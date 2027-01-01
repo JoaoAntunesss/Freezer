@@ -61,3 +61,10 @@ Faz Sync do Gradle e compila. Sem a chave, a app funciona, só a IA (voz/foto) m
 ## 1.14 — entrar com utilizador e palavra-passe
 - Além do Google, quem tem uma conta @awdigital.pt criada no painel da AW entra com o utilizador e a palavra-passe. As contas Google não mudam.
 - As regras (`database.rules.json`) têm `LISTA_KAIZEN` no lugar dos emails da equipa, que não ficam no repositório. Antes de publicar as regras, troca pela lista que está ativa no Firebase.
+
+## 1.16 — artigos que não apareciam e mover entre espaços
+- Corrigido: se a rede falhasse ao criar um espaço, os artigos lá guardados só apareciam depois de reabrir a app. Agora a leitura é repetida sozinha.
+- Quando o servidor recusa gravar um artigo, a app diz porquê. Guardar sem nome também avisa.
+- Nos três pontos de cada artigo há "Mover para outro espaço", com escolha de quantas unidades.
+- Compras: "Guardar em casa" passa todos os comprados para um espaço de uma vez.
+- As regras e a estrutura dos dados no Firebase não mudaram.

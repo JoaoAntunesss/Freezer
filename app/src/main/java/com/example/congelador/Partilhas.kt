@@ -1,5 +1,7 @@
 package com.example.congelador
 
+import android.os.Handler
+import android.os.Looper
 import com.google.android.gms.tasks.Task
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -37,6 +39,9 @@ internal suspend fun <T> Task<T>.aguardar(): T = suspendCancellableCoroutine { c
     addOnSuccessListener { cont.resume(it) }
     addOnFailureListener { cont.resumeWithException(it) }
 }
+
+/** 1 s, 2 s, 4 s… até 1 minuto. */
+internal fun esperaParaRepetir(falhas: Int): Long = (1000L shl falhas.coerceIn(0, 6)).coerceAtMost(60_000L)
 
 private fun DataSnapshot.texto(campo: String): String = child(campo).getValue(String::class.java) ?: ""
 
@@ -163,17 +168,25 @@ internal class OuvinteArtigos(
 ) {
     private val ativos = mutableMapOf<String, Pair<Query, ValueEventListener>>()
     private val artigos = mutableMapOf<String, List<DataSnapshot>>()
+    private var queridos = emptySet<String>()
+    private var falhas = 0
+    private val relogio = Handler(Looper.getMainLooper())
+    private val repetir = Runnable { seguir(queridos) }
 
     fun seguir(ids: Set<String>) {
+        queridos = ids
         val fora = ativos.keys - ids
         fora.toList().forEach { id -> ativos.remove(id)?.let { (q, l) -> q.removeEventListener(l) }; artigos.remove(id) }
         (ids - ativos.keys).forEach { id ->
             val q = raiz.child(no).orderByChild(campo).equalTo(id)
             val l = object : ValueEventListener {
-                override fun onDataChange(snapshot: DataSnapshot) { artigos[id] = snapshot.children.toList(); avisar() }
+                override fun onDataChange(snapshot: DataSnapshot) { falhas = 0; artigos[id] = snapshot.children.toList(); avisar() }
                 override fun onCancelled(error: DatabaseError) {
-                    // logo a seguir a criar um espaço a consulta pode chegar antes dele; volta a tentar na próxima mudança
+                    // Se a rede falhar ao criar um espaço, a consulta chega ao servidor antes dele e é recusada.
+                    // Sem nova tentativa, o que se adicionasse lá ficava gravado mas não aparecia até reabrir a app.
                     ativos.remove(id); artigos.remove(id); avisar()
+                    relogio.removeCallbacks(repetir)
+                    relogio.postDelayed(repetir, esperaParaRepetir(falhas++))
                 }
             }
             ativos[id] = q to l
@@ -182,7 +195,10 @@ internal class OuvinteArtigos(
         if (fora.isNotEmpty()) avisar()
     }
 
-    fun parar() { ativos.values.forEach { (q, l) -> q.removeEventListener(l) }; ativos.clear(); artigos.clear() }
+    /** Depois de gravar um artigo: se algum espaço ficou por ouvir, tenta já. */
+    fun confirmar() { if ((queridos - ativos.keys).isNotEmpty()) seguir(queridos) }
+
+    fun parar() { relogio.removeCallbacks(repetir); queridos = emptySet(); falhas = 0; ativos.values.forEach { (q, l) -> q.removeEventListener(l) }; ativos.clear(); artigos.clear() }
 
     private fun avisar() = aoMudar(artigos.values.flatten())
 }

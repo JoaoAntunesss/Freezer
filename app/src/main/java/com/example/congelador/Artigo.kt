@@ -40,6 +40,18 @@ val CATEGORIAS_FRIO = listOf("Carnes", "Peixe", "Legumes", "Pratos Prontos", "Be
 val CATEGORIAS_DESPENSA = listOf("Mercearia", "Massas e Arroz", "Enlatados", "Pequeno-almoço", "Snacks", "Bebidas", "Limpeza", "Geral")
 fun categoriasDe(tipoEspaco: String?) = if (tipoEspaco == "Despensa") CATEGORIAS_DESPENSA else CATEGORIAS_FRIO
 
+/** A mesma categoria, se existir nesse tipo de espaço; senão "Geral". */
+fun categoriaPara(categoria: String, tipoEspaco: String) = if (categoria in categoriasDe(tipoEspaco)) categoria else "Geral"
+
+/** O que gravar ao mover: o artigo no destino e, quando só vai uma parte, o que fica. */
+fun moverArtigo(item: ItemArca, destino: Arca, quantidade: Int): List<ItemArca> {
+    if (destino.id == item.arcaId) return listOf(item)
+    val q = quantidade.coerceIn(1, item.quantidade.coerceAtLeast(1))
+    val movido = item.copy(arcaId = destino.id, quantidade = q, categoria = categoriaPara(item.categoria, destino.tipo))
+    return if (q >= item.quantidade) listOf(movido)
+    else listOf(item.copy(quantidade = item.quantidade - q), movido.copy(id = java.util.UUID.randomUUID().toString()))
+}
+
 // ---------- PESO POR EMBALAGEM ----------
 // Guarda-se o peso de UMA embalagem (g ou ml); o total é esse peso × quantidade.
 private fun numeroCurto(v: Float): String {
