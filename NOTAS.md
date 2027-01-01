@@ -68,3 +68,7 @@ Faz Sync do Gradle e compila. Sem a chave, a app funciona, só a IA (voz/foto) m
 - Nos três pontos de cada artigo há "Mover para outro espaço", com escolha de quantas unidades.
 - Compras: "Guardar em casa" passa todos os comprados para um espaço de uma vez.
 - As regras e a estrutura dos dados no Firebase não mudaram.
+
+## 1.17 — mover artigos com botão à vista
+- Por baixo de "Ler código" e "Dizer" há "Mover artigos para outro espaço": escolhe-se o destino e um, vários ou todos os artigos.
+- A opção nos três pontos do artigo continua, para mover só parte das unidades.

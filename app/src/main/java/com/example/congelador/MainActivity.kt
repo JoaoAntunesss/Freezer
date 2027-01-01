@@ -846,6 +846,10 @@ class ArcaViewModel : ViewModel() {
     fun atualizarItemArca(item: ItemArca) = gravarArtigos(mapOf(item.id to item), "atualizar ${item.nome}")
     fun removerItem(item: ItemArca) = gravarArtigos(mapOf(item.id to null), "retirar ${item.nome}")
 
+    /** Passa vários artigos inteiros para outro espaço, todos ou nenhum. */
+    fun moverItens(itens: List<ItemArca>, destino: Arca) =
+        gravarArtigos(itens.flatMap { moverArtigo(it, destino, it.quantidade) }.associateBy { it.id }, if (itens.size == 1) "mover ${itens[0].nome}" else "mover os ${itens.size} artigos")
+
     /** Passa [quantidade] unidades para outro espaço; o resto, se houver, fica onde estava. */
     fun moverItem(item: ItemArca, destino: Arca, quantidade: Int) =
         gravarArtigos(moverArtigo(item, destino, quantidade).associateBy { it.id }, "mover ${item.nome}")
@@ -1253,6 +1257,52 @@ private fun CartaoArtigo(item: ItemArca, expirou: Boolean, expiraBreve: Boolean,
             }
         }
     }
+}
+
+/** Escolher vários artigos e o espaço para onde vão. */
+@Composable
+private fun MoverVarios(origem: Arca, artigos: List<ItemArca>, destinos: List<Arca>, onFechar: () -> Unit, onMover: (List<ItemArca>, Arca) -> Unit) {
+    var marcados by remember(origem.id) { mutableStateOf(setOf<String>()) }
+    var destinoId by remember(origem.id) { mutableStateOf(destinos.singleOrNull()?.id) }
+    val escolhidos = artigos.filter { it.id in marcados }
+    val destino = destinos.find { it.id == destinoId }
+    val todos = artigos.isNotEmpty() && escolhidos.size == artigos.size
+    AlertDialog(
+        onDismissRequest = onFechar, containerColor = SurfaceDark,
+        title = { Text("Mover de ${origem.nome}", color = TextPrimary, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Para onde?", color = TextSecondary)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    destinos.forEach { d ->
+                        FilterChip(
+                            selected = d.id == destinoId, onClick = { destinoId = d.id }, label = { Text(d.nome, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentStart, selectedLabelColor = BgDark, containerColor = BgDark, labelColor = TextPrimary)
+                        )
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("O quê?", color = TextSecondary)
+                    TextButton(onClick = { marcados = if (todos) emptySet() else artigos.map { it.id }.toSet() }) { Text(if (todos) "Nenhum" else "Todos", color = AccentStart) }
+                }
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                    items(artigos, key = { it.id }) { a ->
+                        val marcar = { marcados = if (a.id in marcados) marcados - a.id else marcados + a.id }
+                        Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { marcar() }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = a.id in marcados, onCheckedChange = { marcar() }, colors = CheckboxDefaults.colors(checkedColor = AccentStart))
+                            Text(if (a.quantidade > 1) "${a.quantidade} × ${a.nome}" else a.nome, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { destino?.let { onMover(escolhidos, it) } }, enabled = destino != null && escolhidos.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = AccentStart, contentColor = BgDark)) {
+                Text(if (escolhidos.isEmpty()) "Mover" else "Mover ${escolhidos.size}")
+            }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar", color = TextSecondary) } }
+    )
 }
 
 class MainActivity : ComponentActivity() {
@@ -1736,6 +1786,7 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
     var itemParaApagar by remember { mutableStateOf<ItemArca?>(null) }
     var itemParaMover by remember { mutableStateOf<ItemArca?>(null) }
     var qtdMover by remember { mutableIntStateOf(1) }
+    var moverVarios by rememberSaveable { mutableStateOf(false) }
     var novoNomeEditado by rememberSaveable { mutableStateOf("") }
     var novoPrecoEditado by rememberSaveable { mutableStateOf("") }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1908,6 +1959,20 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                             Icon(imageVector = Icons.Default.Mic, contentDescription = null, tint = AccentStart, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Dizer", color = TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                    }
+                    if (todosDaArca.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (todasArcas.size > 1) moverVarios = true
+                                else Toast.makeText(contextoApp, "Só tens este espaço. Cria outro em \"Novo espaço\" e depois já podes mover.", Toast.LENGTH_LONG).show()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp), border = BorderStroke(1.dp, GlassBorder)
+                        ) {
+                            Icon(Icons.Default.MoveToInbox, contentDescription = null, tint = AccentStart, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Mover artigos para outro espaço", color = TextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (modoDesenho && pesquisaStock.isBlank()) UsaPrimeiro(todosDaArca, viewModel.diasAvisoValidade) { editarArtigo(it) }
@@ -2239,6 +2304,17 @@ fun EcraEquipamentos(viewModel: ArcaViewModel) {
                 },
                 dismissButton = { TextButton(onClick = { itemParaEditar = null; dataSelecionada = null }) { Text("Cancelar", color = TextSecondary) } }
             )
+        }
+
+        if (moverVarios && arcaAtual != null) {
+            MoverVarios(
+                origem = arcaAtual, artigos = viewModel.listaItens.filter { it.arcaId == arcaAtual.id }, destinos = todasArcas.filter { it.id != arcaAtual.id },
+                onFechar = { moverVarios = false }
+            ) { escolhidos, destino ->
+                viewModel.moverItens(escolhidos, destino)
+                Toast.makeText(contextoApp, if (escolhidos.size == 1) "${escolhidos[0].nome} passou para ${destino.nome}." else "${escolhidos.size} artigos passaram para ${destino.nome}.", Toast.LENGTH_SHORT).show()
+                moverVarios = false
+            }
         }
 
         itemParaMover?.let { mover ->
